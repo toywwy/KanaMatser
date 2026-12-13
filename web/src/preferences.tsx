@@ -13,13 +13,14 @@ interface Preferences {
   showAutoplayAnswers: boolean
   readVocabularyMeaning: boolean
   autoplayDelaySeconds: number
+  loopAutoplay: boolean
   memorizeSetup: MemorizeSettings
 }
 
 const defaults: Preferences = {
   theme: 'light', reading: 'korean', font: 'print', rate: 0.85, voice: '', goal: 20,
   showMemorizeAnswers: false, shuffleMemorizeCards: true,
-  showAutoplayAnswers: true, readVocabularyMeaning: true, autoplayDelaySeconds: 2,
+  showAutoplayAnswers: true, readVocabularyMeaning: true, autoplayDelaySeconds: 2, loopAutoplay: true,
   memorizeSetup: { topic: 'hiragana', prompt: 'glyph', extended: false, category: 'all', count: '10' },
 }
 const key = 'kana-master-preferences'

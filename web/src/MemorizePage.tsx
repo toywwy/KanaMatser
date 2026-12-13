@@ -387,7 +387,7 @@ function MemoryAutoplay({ setup, reset, referenceOpen }: { setup: MemorySetup; r
   const [index, setIndex] = useState(0)
   const [phase, setPhase] = useState<'speaking' | 'waiting' | 'paused' | 'complete'>('speaking')
   const speech = useSpeech()
-  const { autoplayDelaySeconds, showAutoplayAnswers, readVocabularyMeaning } = preferences
+  const { autoplayDelaySeconds, showAutoplayAnswers, readVocabularyMeaning, loopAutoplay } = preferences
   const item = setup.deck[index]
   const last = index === setup.deck.length - 1
   const play = useEffectEvent(speech.play)
@@ -413,14 +413,14 @@ function MemoryAutoplay({ setup, reset, referenceOpen }: { setup: MemorySetup; r
   useEffect(() => {
     if (referenceOpen || phase !== 'waiting') return
     const timer = window.setTimeout(() => {
-      if (last) setPhase('complete')
+      if (last && !loopAutoplay) setPhase('complete')
       else {
-        setIndex(index + 1)
+        setIndex(last ? 0 : index + 1)
         setPhase('speaking')
       }
     }, autoplayDelaySeconds * 1000)
     return () => window.clearTimeout(timer)
-  }, [autoplayDelaySeconds, index, last, phase, referenceOpen])
+  }, [autoplayDelaySeconds, index, last, loopAutoplay, phase, referenceOpen])
 
   function move(delta: number) {
     speech.stop()
@@ -664,6 +664,10 @@ export function MemorizePage({ referenceOpen = false }: { referenceOpen?: boolea
           onClick={() => updatePreferences({ readVocabularyMeaning: !preferences.readVocabularyMeaning })}>
           한국어 뜻 읽기 <span className="memorize-toggle-track" aria-hidden="true" />
         </button>}
+        <button type="button" className="action memorize-toggle" role="switch" aria-checked={preferences.loopAutoplay}
+          onClick={() => updatePreferences({ loopAutoplay: !preferences.loopAutoplay })}>
+          반복 재생 <span className="memorize-toggle-track" aria-hidden="true" />
+        </button>
         <div className="form-grid">
           <button type="submit" className="action primary" disabled={!canStart}>암기 시작</button>
           <button type="button" className="action" disabled={!canStart} onClick={() => start(true)}>자동 재생 시작</button>
