@@ -33,7 +33,8 @@ function MarkMenu({ wordId, mark, close }: { wordId: string; mark: VocabularyMar
     {error && <p role="alert">표시를 저장하지 못했어요. 다시 선택해 주세요.</p>}
     <div className="mark-options" role="group" aria-label="단어 표시 선택">
       {(['none', 'star', 'triangle'] as const).map(option => (
-        <button className="action" type="button" key={option} aria-pressed={mark === option} disabled={saving}
+        <button className="action" type="button" key={option} data-mark={option}
+          aria-pressed={mark === option} disabled={saving}
           onClick={() => void choose(option)}>
           <span aria-hidden="true">{vocabularyMarkLabels[option].symbol}</span>
           {vocabularyMarkLabels[option].text}

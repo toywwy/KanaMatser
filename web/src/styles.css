@@ -361,9 +361,17 @@ summary { min-height: 44px; align-content: center; cursor: pointer; font-weight:
   color: var(--muted);
   font-size: 1.25rem;
 }
-.memorize-mark-button[data-mark]:not([data-mark="none"]) {
-  color: var(--sage);
-  background: var(--sage-light);
+[data-mark="star"] {
+  --mark-color: light-dark(#725300, #ffe17a);
+  --mark-background: light-dark(#fff3c4, #46380f);
+}
+[data-mark="triangle"] {
+  --mark-color: light-dark(#9a3d0b, #ffb482);
+  --mark-background: light-dark(#ffebdc, #4a2b1a);
+}
+.memorize-mark-button:is([data-mark="star"], [data-mark="triangle"]) {
+  color: var(--mark-color);
+  background: var(--mark-background);
 }
 .mark-menu {
   inset: auto 0 0;
@@ -377,6 +385,13 @@ summary { min-height: 44px; align-content: center; cursor: pointer; font-weight:
 .mark-options .action { flex-direction: column; padding-inline: .25rem; }
 .mark-options .action span { font-size: 1.3rem; }
 .marked-filters .action { padding-inline: .25rem; }
+:is(.mark-options, .marked-filters) .action:is([data-mark="star"], [data-mark="triangle"]) {
+  color: var(--mark-color);
+}
+:is(.mark-options, .marked-filters) .action:is([data-mark="star"], [data-mark="triangle"])[aria-pressed="true"] {
+  background: var(--mark-background);
+  border-color: var(--mark-color);
+}
 .category-stats-link { display: grid; align-content: center; min-height: 44px; color: var(--sage); text-decoration: underline; }
 .marked-word-list { margin: 0; padding: 0; list-style: none; }
 .marked-word-list li {
@@ -387,7 +402,13 @@ summary { min-height: 44px; align-content: center; cursor: pointer; font-weight:
   border-top: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
-.word-mark { color: var(--sage); }
+.word-mark {
+  align-self: start;
+  border-radius: .25rem;
+  text-align: center;
+  color: var(--mark-color);
+  background: var(--mark-background);
+}
 .memorize-audio-button {
   position: absolute;
   inset-block-start: .68rem;

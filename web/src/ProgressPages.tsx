@@ -160,7 +160,7 @@ function MarkedVocabulary({ category, marks }: { category: VocabularyCategory; m
       <Link className="action" to="/stats">카테고리 통계</Link>
     </div>
     <div className="marked-filters" role="group" aria-label="표시 종류">
-      {(['all', 'star', 'triangle'] as const).map(mark => <button key={mark} type="button" className="action"
+      {(['all', 'star', 'triangle'] as const).map(mark => <button key={mark} type="button" className="action" data-mark={mark}
         aria-pressed={(filter ?? 'all') === mark}
         onClick={() => setParams(mark === 'all' ? { category } : { category, mark }, { replace: true })}>
         {mark === 'all' ? '전체 표시' : `${vocabularyMarkLabels[mark].symbol} ${vocabularyMarkLabels[mark].text}`}
@@ -170,7 +170,8 @@ function MarkedVocabulary({ category, marks }: { category: VocabularyCategory; m
       <button className="action primary" type="button" onClick={start}>이 단어만 다시 암기 ({entries.length}개)</button>
       <ul className="marked-word-list">
         {entries.map(({ word, mark }) => <li key={word.id}>
-          <span className="word-mark" aria-label={vocabularyMarkLabels[mark].text}>{vocabularyMarkLabels[mark].symbol}</span>
+          <span className="word-mark" data-mark={mark} role="img"
+            aria-label={vocabularyMarkLabels[mark].text}>{vocabularyMarkLabels[mark].symbol}</span>
           <strong lang="ja">{word.glyph}</strong><span>{word.meaning}</span>
         </li>)}
       </ul>
