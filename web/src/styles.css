@@ -51,6 +51,10 @@ button { cursor: pointer; }
 .skip-link:focus { translate: none; }
 
 .brand-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
   padding: max(.625rem, env(safe-area-inset-top)) clamp(1rem, 5vw, 2.25rem) .625rem;
   border-bottom: 1px solid var(--line);
 }
@@ -70,6 +74,23 @@ button { cursor: pointer; }
   height: 1.85rem;
   border-radius: .55rem;
   background: var(--soft);
+}
+.brand-shortcuts { display: flex; flex: none; gap: .35rem; }
+.brand-shortcuts a {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  background: var(--paper);
+  color: var(--sage);
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+.brand-shortcuts a:is(:hover, [aria-current="page"]) {
+  border-color: var(--sage);
+  background: var(--sage-light);
 }
 
 h1 {
@@ -336,6 +357,12 @@ summary { min-height: 44px; align-content: center; cursor: pointer; font-weight:
   background: var(--background);
 }
 .memorize-controls .action { padding-inline: .25rem; }
+.memorize-delay select {
+  width: auto;
+  min-height: 32px;
+  padding: .1rem .25rem;
+  font-size: .9rem;
+}
 .memorize-toggle-track {
   display: inline-flex;
   align-items: center;

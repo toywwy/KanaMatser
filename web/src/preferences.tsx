@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import type { MemorizeSettings } from './memorize'
 
 interface Preferences {
   theme: 'light' | 'dark' | 'system'
@@ -9,11 +10,16 @@ interface Preferences {
   goal: number
   showMemorizeAnswers: boolean
   shuffleMemorizeCards: boolean
+  showAutoplayAnswers: boolean
+  autoplayDelaySeconds: number
+  memorizeSetup: MemorizeSettings
 }
 
 const defaults: Preferences = {
   theme: 'light', reading: 'korean', font: 'print', rate: 0.85, voice: '', goal: 20,
   showMemorizeAnswers: false, shuffleMemorizeCards: true,
+  showAutoplayAnswers: true, autoplayDelaySeconds: 2,
+  memorizeSetup: { topic: 'hiragana', prompt: 'glyph', extended: false, category: 'all', count: '10' },
 }
 const key = 'kana-master-preferences'
 const PreferencesContext = createContext<[Preferences, (patch: Partial<Preferences>) => void]>([defaults, () => {}])
@@ -21,7 +27,8 @@ const PreferencesContext = createContext<[Preferences, (patch: Partial<Preferenc
 export function PreferencesProvider({ children }: { children: ReactNode }) {
   const [preferences, setPreferences] = useState<Preferences>(() => {
     try {
-      return { ...defaults, ...JSON.parse(localStorage.getItem(key) ?? '{}') as Partial<Preferences> }
+      const saved = JSON.parse(localStorage.getItem(key) ?? '{}') as Partial<Preferences> | null
+      return { ...defaults, ...saved, memorizeSetup: { ...defaults.memorizeSetup, ...saved?.memorizeSetup } }
     } catch {
       return defaults
     }

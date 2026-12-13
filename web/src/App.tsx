@@ -65,8 +65,11 @@ function PageNotice({ title, message }: { title: string; message: string }) {
 }
 
 export function App() {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const navigate = useNavigate()
+  const chartScript = pathname === '/kana'
+    ? new URLSearchParams(search).get('script') === 'katakana' ? 'katakana' : 'hiragana'
+    : undefined
   const handleBack = useEffectEvent(() => {
     const dialog = document.querySelector<HTMLDialogElement>('dialog[open]')
     if (dialog) {
@@ -99,6 +102,15 @@ export function App() {
         <Link className="brand" to="/">
           <span lang="ja" aria-hidden="true">か</span>Kana Master
         </Link>
+        <nav className="brand-shortcuts" aria-label="문자표 바로가기">
+          <Link to="/kana" aria-label="히라가나 문자표" aria-current={chartScript === 'hiragana' ? 'page' : undefined}>
+            <span lang="ja" aria-hidden="true">あ</span>
+          </Link>
+          <Link to="/kana?script=katakana" aria-label="가타카나 문자표"
+            aria-current={chartScript === 'katakana' ? 'page' : undefined}>
+            <span lang="ja" aria-hidden="true">ア</span>
+          </Link>
+        </nav>
       </header>
       <main id="main" tabIndex={-1} className="app-main flex-1">
         <Routes>

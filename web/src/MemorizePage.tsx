@@ -5,7 +5,7 @@ import { saveAttempt } from './history'
 import {
   distinctAudioCards, markMemoryCard, memoryDeck, memoryPool, memoryReading, memorySwipe, memoryTap, memoryTopics,
   searchVocabulary, startMemoryRound,
-  type MemoryItem, type MemoryPrompt, type MemoryTopic,
+  type MemorizeSettings, type MemoryItem, type MemoryPrompt, type MemoryTopic,
 } from './memorize'
 import { useSpeech } from './speech'
 import { usePreferences } from './preferences'
@@ -330,48 +330,54 @@ function MemoryRun({ setup, reset }: { setup: MemorySetup; reset: () => void }) 
   )
 }
 
+const autoplayDelays = [1, 2, 3, 5, 10]
+
 function MemoryAutoplay({ setup, reset }: { setup: MemorySetup; reset: () => void }) {
+  const [preferences, updatePreferences] = usePreferences()
   const [index, setIndex] = useState(0)
-  const [phase, setPhase] = useState<'playing' | 'paused' | 'complete'>('playing')
+  const [phase, setPhase] = useState<'speaking' | 'waiting' | 'paused' | 'complete'>('speaking')
   const speech = useSpeech()
+  const { autoplayDelaySeconds, showAutoplayAnswers } = preferences
   const item = setup.deck[index]
   const last = index === setup.deck.length - 1
   const play = useEffectEvent(speech.play)
+  const playing = phase === 'speaking' || phase === 'waiting'
+  const showJapanese = showAutoplayAnswers || setup.prompt === 'glyph'
 
   useEffect(() => {
-    if (phase !== 'playing') return
+    if (phase !== 'speaking') return
     let active = true
-    let timer: number | undefined
     void Promise.resolve().then(() => active && play(item.glyph)).then(played => {
-      if (!active) return
-      if (!played) {
-        setPhase('paused')
-        return
-      }
-      timer = window.setTimeout(() => {
-        if (last) setPhase('complete')
-        else setIndex(index + 1)
-      }, 2000)
+      if (active) setPhase(played ? 'waiting' : 'paused')
     })
-    return () => {
-      active = false
-      window.clearTimeout(timer)
-    }
-  }, [index, item.glyph, last, phase])
+    return () => { active = false }
+  }, [index, item.glyph, phase])
+
+  useEffect(() => {
+    if (phase !== 'waiting') return
+    const timer = window.setTimeout(() => {
+      if (last) setPhase('complete')
+      else {
+        setIndex(index + 1)
+        setPhase('speaking')
+      }
+    }, autoplayDelaySeconds * 1000)
+    return () => window.clearTimeout(timer)
+  }, [autoplayDelaySeconds, index, last, phase])
 
   function move(delta: number) {
     speech.stop()
-    if (phase === 'complete') setPhase('paused')
+    setPhase(playing ? 'speaking' : 'paused')
     setIndex(index + delta)
   }
 
   function togglePlayback() {
-    if (phase === 'playing') {
+    if (playing) {
       speech.stop()
       setPhase('paused')
     } else {
       if (phase === 'complete') setIndex(0)
-      setPhase('playing')
+      setPhase('speaking')
     }
   }
 
@@ -386,22 +392,35 @@ function MemoryAutoplay({ setup, reset }: { setup: MemorySetup; reset: () => voi
         <div className="memorize-content" key={item.id}>
           <div className={`surface flashcard memorize-card memorize-autoplay-card ${setup.topic === 'sentences' ? 'memorize-sentence' : ''}`}>
             <div className="memorize-face">
-              <strong lang="ja">{item.glyph}</strong>
-              {!item.kanaId && <PitchAccent glyph={item.glyph} romaji={item.romaji} />}
-              <span className="exercise-answer">{memoryReading(item)}</span>
-              {item.meaning && <span>{item.meaning}</span>}
+              <strong lang={showJapanese ? 'ja' : 'ko'}>
+                {showJapanese ? item.glyph : setup.prompt === 'meaning' ? item.meaning : '발음을 들어 보세요'}
+              </strong>
+              {showAutoplayAnswers && <>
+                {!item.kanaId && <PitchAccent glyph={item.glyph} romaji={item.romaji} />}
+                <span className="exercise-answer">{memoryReading(item)}</span>
+                {item.meaning && <span>{item.meaning}</span>}
+              </>}
             </div>
           </div>
-          <CardExample item={item} prompt="glyph" shown />
+          <CardExample item={item} prompt={setup.prompt} shown={showAutoplayAnswers} />
         </div>
       </div>
       {speech.error && <p role="alert">{speech.error}</p>}
       <div className="memorize-controls" role="group" aria-label="자동 재생 조작">
         <button type="button" className="action" onClick={() => move(-1)} disabled={index === 0}>← 이전 카드</button>
         <button type="button" className="action" onClick={() => move(1)} disabled={last}>다음 카드 →</button>
-        <button type="button" className="action" onClick={reset}>여기서 마치기</button>
+        <label className="action memorize-delay">넘기는 시간
+          <select value={autoplayDelaySeconds} onChange={event => updatePreferences({ autoplayDelaySeconds: Number(event.target.value) })}>
+            {autoplayDelays.map(delay => <option key={delay} value={delay}>{delay}초</option>)}
+          </select>
+        </label>
         <button type="button" className="action primary" onClick={togglePlayback}>
-          {phase === 'playing' ? '일시정지' : phase === 'complete' ? '처음부터 재생' : speech.error ? '재생 다시 시도' : '재생 계속'}
+          {playing ? '일시정지' : phase === 'complete' ? '처음부터 재생' : speech.error ? '재생 다시 시도' : '재생 계속'}
+        </button>
+        <button type="button" className="action" onClick={reset}>여기서 마치기</button>
+        <button type="button" className="action memorize-toggle" role="switch" aria-checked={showAutoplayAnswers}
+          onClick={() => updatePreferences({ showAutoplayAnswers: !showAutoplayAnswers })}>
+          정답 보기 <span className="memorize-toggle-track" aria-hidden="true" />
         </button>
       </div>
     </div>
@@ -504,19 +523,21 @@ export function MemorizePage() {
   const state = location.state as { memorySetup?: MemorySetup; fromSetup?: boolean } | null
   const setup = state?.memorySetup
   const showingList = new URLSearchParams(location.search).get('view') === 'vocabulary'
-  const [topic, setTopic] = useState<MemoryTopic>('hiragana')
-  const [prompt, setPrompt] = useState<MemoryPrompt>('glyph')
-  const [extended, setExtended] = useState(false)
-  const [category, setCategory] = useState<VocabularyCategory | 'all'>('all')
-  const [count, setCount] = useState('10')
-  const [vocabularyCount, setVocabularyCount] = useState<string>()
+  const { topic, prompt, extended, category, count, vocabularyCount } = preferences.memorizeSetup
   const isVocabulary = topic === 'vocabulary'
   const pool = useMemo(() => memoryPool(topic, prompt, extended, category), [topic, prompt, extended, category])
   const currentCount = isVocabulary ? vocabularyCount ?? String(pool.length) : count
   const selected = currentCount === '' ? '' : Math.min(Number(currentCount), pool.length)
-  const updateCount = isVocabulary ? setVocabularyCount : setCount
   const canStart = typeof selected === 'number' && Number.isInteger(selected) && selected > 0
   const isKana = isKanaTopic(topic)
+
+  function updateSetup(patch: Partial<MemorizeSettings>) {
+    updatePreferences({ memorizeSetup: { ...preferences.memorizeSetup, ...patch } })
+  }
+
+  function updateCount(value: string) {
+    updateSetup(isVocabulary ? { vocabularyCount: value } : { count: value })
+  }
 
   function start(autoplay = false) {
     if (canStart) {
@@ -547,22 +568,18 @@ export function MemorizePage() {
         <div className="form-grid">
           <label className="memorize-topic">암기할 내용<select value={topic} onChange={event => {
             const next = event.target.value as MemoryTopic
-            setTopic(next)
-            if (next === 'vocabulary') setVocabularyCount(undefined)
-            if (isKanaTopic(next) && prompt === 'meaning') setPrompt('glyph')
+            updateSetup({ topic: next, prompt: isKanaTopic(next) && prompt === 'meaning' ? 'glyph' : prompt })
           }}>
             {Object.entries(memoryTopics).map(([key, title]) => <option value={key} key={key}>{title}</option>)}
           </select></label>
           {isVocabulary && <label className="memorize-category">단어장 카테고리
-            <select value={category} onChange={event => {
-              setCategory(event.target.value as VocabularyCategory | 'all')
-              setVocabularyCount(undefined)
-            }}>
+            <select value={category} onChange={event =>
+              updateSetup({ category: vocabularyCategory(event.target.value), vocabularyCount: undefined })}>
               <option value="all">전체 카테고리</option>
               {Object.entries(vocabularyCategories).map(([key, name]) => <option value={key} key={key}>{name}</option>)}
             </select>
           </label>}
-          <label>카드 앞면<select value={prompt} onChange={event => setPrompt(event.target.value as MemoryPrompt)}>
+          <label>카드 앞면<select value={prompt} onChange={event => updateSetup({ prompt: event.target.value as MemoryPrompt })}>
             <option value="glyph">글자 보기</option>
             <option value="audio">소리 듣기</option>
             {!isKana && <option value="meaning">뜻 먼저 보기</option>}
@@ -580,7 +597,7 @@ export function MemorizePage() {
           </button>
         </div>
         {isKana && <label className="memorize-check"><input type="checkbox" checked={extended}
-          onChange={event => setExtended(event.target.checked)} />탁음·반탁음·요음 포함</label>}
+          onChange={event => updateSetup({ extended: event.target.checked })} />탁음·반탁음·요음 포함</label>}
         <p className="muted">
           탭은 왼쪽이 ‘몰라요’, 오른쪽이 ‘알아요’예요.
           스와이프는 위·아래가 ‘몰라요’, 좌·우가 ‘알아요’예요.

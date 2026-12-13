@@ -15,6 +15,15 @@ export const memoryTopics = {
 export type MemoryTopic = keyof typeof memoryTopics
 export type MemoryPrompt = 'glyph' | 'audio' | 'meaning'
 
+export interface MemorizeSettings {
+  topic: MemoryTopic
+  prompt: MemoryPrompt
+  extended: boolean
+  category: VocabularyCategory | 'all'
+  count: string
+  vocabularyCount?: string
+}
+
 export interface MemoryItem {
   id: string
   glyph: string
