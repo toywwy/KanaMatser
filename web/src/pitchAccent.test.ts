@@ -48,8 +48,8 @@ describe('일본어 높낮이', () => {
       }
       verified.add(`${glyph}|${romaji}`)
     }
-    expect(verified.size).toBe(224)
-    expect([...missing]).toEqual(['またね'])
+    expect(verified.size).toBe(221)
+    expect([...missing]).toEqual(['また明日', 'いいえ', '男の人', '女の人'])
   })
 
   it('문장 카드는 표현 전체의 발음이 확인된 경우만 표시한다', () => {

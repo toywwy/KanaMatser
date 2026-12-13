@@ -1,4 +1,4 @@
-import { vocabulary } from './data/vocabulary'
+import { retiredVocabulary, vocabulary } from './data/vocabulary'
 import { shuffle } from './study'
 
 export type VocabularyWord = (typeof vocabulary)[number]
@@ -26,7 +26,7 @@ export interface VocabularyAttempt {
   answeredAt: number
 }
 
-export const vocabularyById = new Map(vocabulary.map(word => [word.id, word]))
+export const vocabularyById = new Map([...vocabulary, ...retiredVocabulary].map(word => [word.id, word]))
 
 export function markedVocabulary(category: VocabularyWord['category'], marks: readonly VocabularyBookmark[],
   filter?: Exclude<VocabularyMark, 'none'>,

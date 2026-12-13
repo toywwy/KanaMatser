@@ -1295,5 +1295,275 @@
     "drops": [
       1
     ]
+  },
+  "はい|hai": {
+    "reading": "はい",
+    "drops": [
+      1
+    ]
+  },
+  "私|watashi": {
+    "reading": "わたし",
+    "drops": [
+      0
+    ]
+  },
+  "友達|tomodachi": {
+    "reading": "ともだち",
+    "drops": [
+      0
+    ]
+  },
+  "両親|ryoushin": {
+    "reading": "りょうしん",
+    "drops": [
+      1
+    ]
+  },
+  "万|man": {
+    "reading": "まん",
+    "drops": [
+      1
+    ]
+  },
+  "四つ|yottsu": {
+    "reading": "よっつ",
+    "drops": [
+      3
+    ]
+  },
+  "時間|jikan": {
+    "reading": "じかん",
+    "drops": [
+      0
+    ]
+  },
+  "毎日|mainichi": {
+    "reading": "まいにち",
+    "drops": [
+      1
+    ]
+  },
+  "果物|kudamono": {
+    "reading": "くだもの",
+    "drops": [
+      2
+    ]
+  },
+  "弁当|bentou": {
+    "reading": "べんとう",
+    "drops": [
+      3
+    ]
+  },
+  "洗濯機|sentakuki": {
+    "reading": "せんたくき",
+    "drops": [
+      4,
+      3
+    ]
+  },
+  "テレビ|terebi": {
+    "reading": "テレビ",
+    "drops": [
+      1
+    ]
+  },
+  "時計|tokei": {
+    "reading": "とけい",
+    "drops": [
+      0
+    ]
+  },
+  "鏡|kagami": {
+    "reading": "かがみ",
+    "drops": [
+      3
+    ]
+  },
+  "バス停|basutei": {
+    "reading": "バスてい",
+    "drops": [
+      0
+    ]
+  },
+  "スーパー|suupaa": {
+    "reading": "スーパー",
+    "drops": [
+      1
+    ]
+  },
+  "コンビニ|konbini": {
+    "reading": "コンビニ",
+    "drops": [
+      0
+    ]
+  },
+  "トイレ|toire": {
+    "reading": "トイレ",
+    "drops": [
+      1
+    ]
+  },
+  "ホテル|hoteru": {
+    "reading": "ホテル",
+    "drops": [
+      1
+    ]
+  },
+  "自転車|jitensha": {
+    "reading": "じてんしゃ",
+    "drops": [
+      2,
+      0
+    ]
+  },
+  "車|kuruma": {
+    "reading": "くるま",
+    "drops": [
+      0
+    ]
+  },
+  "飛行機|hikouki": {
+    "reading": "ひこうき",
+    "drops": [
+      2
+    ]
+  },
+  "大学|daigaku": {
+    "reading": "だいがく",
+    "drops": [
+      0
+    ]
+  },
+  "勉強|benkyou": {
+    "reading": "べんきょう",
+    "drops": [
+      0
+    ]
+  },
+  "歩く|aruku": {
+    "reading": "あるく",
+    "drops": [
+      2
+    ]
+  },
+  "低い|hikui": {
+    "reading": "ひくい",
+    "drops": [
+      2
+    ]
+  },
+  "速い|hayai": {
+    "reading": "はやい",
+    "drops": [
+      2
+    ]
+  },
+  "遅い|osoi": {
+    "reading": "おそい",
+    "drops": [
+      0,
+      2
+    ]
+  },
+  "明るい|akarui": {
+    "reading": "あかるい",
+    "drops": [
+      0,
+      3
+    ]
+  },
+  "暗い|kurai": {
+    "reading": "くらい",
+    "drops": [
+      0
+    ]
+  },
+  "季節|kisetsu": {
+    "reading": "きせつ",
+    "drops": [
+      2,
+      1
+    ]
+  },
+  "天気予報|tenki yohou": {
+    "reading": "てんきよほう",
+    "drops": [
+      4
+    ]
+  },
+  "買い物|kaimono": {
+    "reading": "かいもの",
+    "drops": [
+      0
+    ]
+  },
+  "お金|okane": {
+    "reading": "おかね",
+    "drops": [
+      0
+    ]
+  },
+  "レジ|reji": {
+    "reading": "レジ",
+    "drops": [
+      1
+    ]
+  },
+  "お釣り|otsuri": {
+    "reading": "おつり",
+    "drops": [
+      0
+    ]
+  },
+  "財布|saifu": {
+    "reading": "さいふ",
+    "drops": [
+      0
+    ]
+  },
+  "スカート|sukaato": {
+    "reading": "スカート",
+    "drops": [
+      2
+    ]
+  },
+  "コート|kooto": {
+    "reading": "コート",
+    "drops": [
+      1
+    ]
+  },
+  "あなた|anata": {
+    "reading": "あなた",
+    "drops": [
+      2,
+      1
+    ]
+  },
+  "いくつ|ikutsu": {
+    "reading": "いくつ",
+    "drops": [
+      1
+    ]
+  },
+  "りんご|ringo": {
+    "reading": "りんご",
+    "drops": [
+      0
+    ]
+  },
+  "おにぎり|onigiri": {
+    "reading": "おにぎり",
+    "drops": [
+      2
+    ]
+  },
+  "にぎやか|nigiyaka": {
+    "reading": "にぎやか",
+    "drops": [
+      2
+    ]
   }
 }

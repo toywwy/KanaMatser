@@ -556,6 +556,7 @@ function VocabularyList({ prompt, start, close }: {
                   </svg>
                 </button>
                 {open && <div className="vocabulary-detail">
+                  {item.kana !== item.glyph && <p lang="ja">{item.kana}</p>}
                   <p>{memoryReading(item)}</p>
                   <PitchAccent glyph={item.glyph} romaji={item.romaji} />
                   <CardExample item={item} prompt="glyph" shown />

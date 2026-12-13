@@ -88,7 +88,7 @@ export function searchVocabulary(category: VocabularySelection, query: string) {
   return vocabularyFor(category).filter(item => {
     if (!key) return true
     const kanaReading = pitchAccentFor(item.glyph, item.romaji)?.map(group => group.reading).join('') ?? ''
-    return [item.glyph, item.korean, item.romaji, item.meaning, kanaReading]
+    return [item.glyph, item.kana, item.korean, item.romaji, item.meaning, kanaReading]
       .some(value => searchKey(value).includes(key))
   })
 }

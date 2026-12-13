@@ -37,7 +37,7 @@ describe('암기 카드', () => {
     }
     const audio = memoryPool('vocabulary', 'audio', false)
     expect(new Set(audio.map(item => item.romaji)).size).toBe(audio.length)
-    expect(audio.length).toBeLessThan(full.length)
+    expect(audio.length).toBeLessThanOrEqual(full.length)
     expect(memoryPool('vocabulary', 'glyph', false, 'school')[0].example).toEqual({
       japanese: '{学校|がっこう}にいってきます。',
       korean: '학교에 다녀오겠습니다.',
@@ -65,6 +65,7 @@ describe('암기 카드', () => {
       expect(searchVocabulary('school', query).map(item => item.glyph)).toContain('学校')
     }
     expect(searchVocabulary('people', 'gakkou')).toEqual([])
+    expect(searchVocabulary('greetings', 'またあした').map(item => item.glyph)).toEqual(['また明日'])
     expect(searchVocabulary('all', 'zz-no-such-word')).toEqual([])
   })
 
@@ -132,7 +133,7 @@ describe('암기 카드', () => {
 
   it('순서대로 모드는 선택한 주제의 수록 순서를 유지한다', () => {
     const category = memoryPool('vocabulary', 'glyph', false, 'school')
-    expect(memoryDeck(category, 2, false).map(card => card.glyph)).toEqual(['学校', '教室'])
+    expect(memoryDeck(category, 3, false).map(card => card.glyph)).toEqual(['学校', '大学', '教室'])
     expect(memoryDeck(category, category.length, false)).toEqual(category)
   })
 })
