@@ -1,0 +1,1299 @@
+{
+  "おはよう|ohayou": {
+    "reading": "おはよう",
+    "drops": [
+      0
+    ]
+  },
+  "こんにちは|konnichiwa": {
+    "reading": "こんにちは",
+    "drops": [
+      5
+    ]
+  },
+  "こんばんは|konbanwa": {
+    "reading": "こんばんは",
+    "drops": [
+      5
+    ]
+  },
+  "ありがとう|arigatou": {
+    "reading": "ありがとう",
+    "drops": [
+      2
+    ]
+  },
+  "すみません|sumimasen": {
+    "reading": "すみません",
+    "drops": [
+      4
+    ]
+  },
+  "はじめまして|hajimemashite": {
+    "reading": "はじめまして",
+    "drops": [
+      4
+    ]
+  },
+  "さようなら|sayounara": {
+    "reading": "さようなら",
+    "drops": [
+      4,
+      5
+    ]
+  },
+  "おかえりなさい|okaerinasai": {
+    "reading": "おかえりなさい",
+    "drops": [
+      6
+    ]
+  },
+  "人|hito": {
+    "reading": "ひと",
+    "drops": [
+      0
+    ]
+  },
+  "家族|kazoku": {
+    "reading": "かぞく",
+    "drops": [
+      1
+    ]
+  },
+  "父|chichi": {
+    "reading": "ちち",
+    "drops": [
+      2,
+      1
+    ]
+  },
+  "母|haha": {
+    "reading": "はは",
+    "drops": [
+      1
+    ]
+  },
+  "兄|ani": {
+    "reading": "あに",
+    "drops": [
+      1
+    ]
+  },
+  "姉|ane": {
+    "reading": "あね",
+    "drops": [
+      0
+    ]
+  },
+  "弟|otouto": {
+    "reading": "おとうと",
+    "drops": [
+      4
+    ]
+  },
+  "妹|imouto": {
+    "reading": "いもうと",
+    "drops": [
+      4
+    ]
+  },
+  "祖父|sofu": {
+    "reading": "そふ",
+    "drops": [
+      1
+    ]
+  },
+  "祖母|sobo": {
+    "reading": "そぼ",
+    "drops": [
+      1
+    ]
+  },
+  "子ども|kodomo": {
+    "reading": "こども",
+    "drops": [
+      0
+    ]
+  },
+  "友だち|tomodachi": {
+    "reading": "ともだち",
+    "drops": [
+      0
+    ]
+  },
+  "先生|sensei": {
+    "reading": "せんせい",
+    "drops": [
+      3
+    ]
+  },
+  "学生|gakusei": {
+    "reading": "がくせい",
+    "drops": [
+      0
+    ]
+  },
+  "会社員|kaishain": {
+    "reading": "かいしゃいん",
+    "drops": [
+      3
+    ]
+  },
+  "医者|isha": {
+    "reading": "いしゃ",
+    "drops": [
+      0
+    ]
+  },
+  "店員|tenin": {
+    "reading": "てんいん",
+    "drops": [
+      0
+    ]
+  },
+  "名前|namae": {
+    "reading": "なまえ",
+    "drops": [
+      0
+    ]
+  },
+  "一|ichi": {
+    "reading": "いち",
+    "drops": [
+      2
+    ]
+  },
+  "二|ni": {
+    "reading": "に",
+    "drops": [
+      1
+    ]
+  },
+  "三|san": {
+    "reading": "サン",
+    "drops": [
+      1
+    ]
+  },
+  "四|yon": {
+    "reading": "よん",
+    "drops": [
+      1
+    ]
+  },
+  "五|go": {
+    "reading": "ご",
+    "drops": [
+      1
+    ]
+  },
+  "六|roku": {
+    "reading": "ろく",
+    "drops": [
+      2
+    ]
+  },
+  "七|nana": {
+    "reading": "なな",
+    "drops": [
+      1
+    ]
+  },
+  "八|hachi": {
+    "reading": "はち",
+    "drops": [
+      2
+    ]
+  },
+  "九|kyuu": {
+    "reading": "きゅう",
+    "drops": [
+      1
+    ]
+  },
+  "十|juu": {
+    "reading": "じゅう",
+    "drops": [
+      1
+    ]
+  },
+  "百|hyaku": {
+    "reading": "ひゃく",
+    "drops": [
+      2
+    ]
+  },
+  "千|sen": {
+    "reading": "せん",
+    "drops": [
+      1
+    ]
+  },
+  "一つ|hitotsu": {
+    "reading": "ひとつ",
+    "drops": [
+      2
+    ]
+  },
+  "二つ|futatsu": {
+    "reading": "ふたつ",
+    "drops": [
+      3
+    ]
+  },
+  "三つ|mittsu": {
+    "reading": "みっつ",
+    "drops": [
+      3
+    ]
+  },
+  "一人|hitori": {
+    "reading": "ひとり",
+    "drops": [
+      2
+    ]
+  },
+  "二人|futari": {
+    "reading": "ふたり",
+    "drops": [
+      3
+    ]
+  },
+  "半分|hanbun": {
+    "reading": "はんぶん",
+    "drops": [
+      3
+    ]
+  },
+  "今日|kyou": {
+    "reading": "きょう",
+    "drops": [
+      1
+    ]
+  },
+  "明日|ashita": {
+    "reading": "あした",
+    "drops": [
+      3
+    ]
+  },
+  "昨日|kinou": {
+    "reading": "きのう",
+    "drops": [
+      2
+    ]
+  },
+  "今|ima": {
+    "reading": "いま",
+    "drops": [
+      1
+    ]
+  },
+  "朝|asa": {
+    "reading": "あさ",
+    "drops": [
+      1
+    ]
+  },
+  "昼|hiru": {
+    "reading": "ひる",
+    "drops": [
+      2
+    ]
+  },
+  "夜|yoru": {
+    "reading": "よる",
+    "drops": [
+      1
+    ]
+  },
+  "午前|gozen": {
+    "reading": "ごぜん",
+    "drops": [
+      1
+    ]
+  },
+  "午後|gogo": {
+    "reading": "ごご",
+    "drops": [
+      1
+    ]
+  },
+  "月曜日|getsuyoubi": {
+    "reading": "げつようび",
+    "drops": [
+      3
+    ]
+  },
+  "火曜日|kayoubi": {
+    "reading": "かようび",
+    "drops": [
+      2
+    ]
+  },
+  "水曜日|suiyoubi": {
+    "reading": "すいようび",
+    "drops": [
+      3
+    ]
+  },
+  "木曜日|mokuyoubi": {
+    "reading": "もくようび",
+    "drops": [
+      3
+    ]
+  },
+  "金曜日|kinyoubi": {
+    "reading": "きんようび",
+    "drops": [
+      3
+    ]
+  },
+  "土曜日|doyoubi": {
+    "reading": "どようび",
+    "drops": [
+      2
+    ]
+  },
+  "日曜日|nichiyoubi": {
+    "reading": "にちようび",
+    "drops": [
+      3
+    ]
+  },
+  "今週|konshuu": {
+    "reading": "こんしゅう",
+    "drops": [
+      0
+    ]
+  },
+  "来週|raishuu": {
+    "reading": "らいしゅう",
+    "drops": [
+      0
+    ]
+  },
+  "水|mizu": {
+    "reading": "みず",
+    "drops": [
+      0
+    ]
+  },
+  "お茶|ocha": {
+    "reading": "おちゃ",
+    "drops": [
+      0
+    ]
+  },
+  "牛乳|gyuunyuu": {
+    "reading": "ぎゅうにゅう",
+    "drops": [
+      0
+    ]
+  },
+  "コーヒー|koohii": {
+    "reading": "コーヒー",
+    "drops": [
+      3
+    ]
+  },
+  "ジュース|juusu": {
+    "reading": "ジュース",
+    "drops": [
+      1
+    ]
+  },
+  "ご飯|gohan": {
+    "reading": "ごはん",
+    "drops": [
+      1
+    ]
+  },
+  "パン|pan": {
+    "reading": "パン",
+    "drops": [
+      1
+    ]
+  },
+  "卵|tamago": {
+    "reading": "たまご",
+    "drops": [
+      2,
+      0
+    ]
+  },
+  "肉|niku": {
+    "reading": "にく",
+    "drops": [
+      2
+    ]
+  },
+  "魚|sakana": {
+    "reading": "さかな",
+    "drops": [
+      0
+    ]
+  },
+  "野菜|yasai": {
+    "reading": "やさい",
+    "drops": [
+      0
+    ]
+  },
+  "リンゴ|ringo": {
+    "reading": "りんご",
+    "drops": [
+      0
+    ]
+  },
+  "バナナ|banana": {
+    "reading": "バナナ",
+    "drops": [
+      1
+    ]
+  },
+  "寿司|sushi": {
+    "reading": "すし",
+    "drops": [
+      2,
+      1
+    ]
+  },
+  "ラーメン|raamen": {
+    "reading": "ラーメン",
+    "drops": [
+      1
+    ]
+  },
+  "うどん|udon": {
+    "reading": "うどん",
+    "drops": [
+      0
+    ]
+  },
+  "塩|shio": {
+    "reading": "しお",
+    "drops": [
+      2
+    ]
+  },
+  "砂糖|satou": {
+    "reading": "さとう",
+    "drops": [
+      2
+    ]
+  },
+  "家|ie": {
+    "reading": "いえ",
+    "drops": [
+      2
+    ]
+  },
+  "部屋|heya": {
+    "reading": "へや",
+    "drops": [
+      2
+    ]
+  },
+  "玄関|genkan": {
+    "reading": "げんかん",
+    "drops": [
+      1
+    ]
+  },
+  "台所|daidokoro": {
+    "reading": "だいどころ",
+    "drops": [
+      0
+    ]
+  },
+  "窓|mado": {
+    "reading": "まど",
+    "drops": [
+      1
+    ]
+  },
+  "ドア|doa": {
+    "reading": "ドア",
+    "drops": [
+      1
+    ]
+  },
+  "机|tsukue": {
+    "reading": "つくえ",
+    "drops": [
+      0
+    ]
+  },
+  "椅子|isu": {
+    "reading": "いす",
+    "drops": [
+      0
+    ]
+  },
+  "ベッド|beddo": {
+    "reading": "ベッド",
+    "drops": [
+      1
+    ]
+  },
+  "冷蔵庫|reizouko": {
+    "reading": "れいぞうこ",
+    "drops": [
+      3
+    ]
+  },
+  "タオル|taoru": {
+    "reading": "タオル",
+    "drops": [
+      1
+    ]
+  },
+  "コップ|koppu": {
+    "reading": "コップ",
+    "drops": [
+      0
+    ]
+  },
+  "皿|sara": {
+    "reading": "さら",
+    "drops": [
+      0
+    ]
+  },
+  "箸|hashi": {
+    "reading": "はし",
+    "drops": [
+      1
+    ]
+  },
+  "スプーン|supuun": {
+    "reading": "スプーン",
+    "drops": [
+      2
+    ]
+  },
+  "鍵|kagi": {
+    "reading": "かぎ",
+    "drops": [
+      2
+    ]
+  },
+  "電気|denki": {
+    "reading": "でんき",
+    "drops": [
+      1
+    ]
+  },
+  "ゴミ箱|gomibako": {
+    "reading": "ごみばこ",
+    "drops": [
+      0,
+      2,
+      3
+    ]
+  },
+  "駅|eki": {
+    "reading": "えき",
+    "drops": [
+      1
+    ]
+  },
+  "空港|kuukou": {
+    "reading": "くうこう",
+    "drops": [
+      0
+    ]
+  },
+  "バス|basu": {
+    "reading": "バス",
+    "drops": [
+      1
+    ]
+  },
+  "電車|densha": {
+    "reading": "でんしゃ",
+    "drops": [
+      0,
+      1
+    ]
+  },
+  "地下鉄|chikatetsu": {
+    "reading": "ちかてつ",
+    "drops": [
+      0
+    ]
+  },
+  "タクシー|takushii": {
+    "reading": "タクシー",
+    "drops": [
+      1
+    ]
+  },
+  "切符|kippu": {
+    "reading": "きっぷ",
+    "drops": [
+      0
+    ]
+  },
+  "入口|iriguchi": {
+    "reading": "いりぐち",
+    "drops": [
+      0
+    ]
+  },
+  "出口|deguchi": {
+    "reading": "でぐち",
+    "drops": [
+      1
+    ]
+  },
+  "病院|byouin": {
+    "reading": "びょういん",
+    "drops": [
+      0
+    ]
+  },
+  "銀行|ginkou": {
+    "reading": "ぎんこう",
+    "drops": [
+      0
+    ]
+  },
+  "郵便局|yuubinkyoku": {
+    "reading": "ゆうびんきょく",
+    "drops": [
+      3
+    ]
+  },
+  "公園|kouen": {
+    "reading": "こうえん",
+    "drops": [
+      0
+    ]
+  },
+  "図書館|toshokan": {
+    "reading": "としょかん",
+    "drops": [
+      2
+    ]
+  },
+  "交差点|kousaten": {
+    "reading": "こうさてん",
+    "drops": [
+      0,
+      3
+    ]
+  },
+  "橋|hashi": {
+    "reading": "はし",
+    "drops": [
+      2
+    ]
+  },
+  "信号|shingou": {
+    "reading": "しんごう",
+    "drops": [
+      0
+    ]
+  },
+  "道|michi": {
+    "reading": "みち",
+    "drops": [
+      0
+    ]
+  },
+  "学校|gakkou": {
+    "reading": "がっこう",
+    "drops": [
+      0
+    ]
+  },
+  "教室|kyoushitsu": {
+    "reading": "きょうしつ",
+    "drops": [
+      0
+    ]
+  },
+  "授業|jugyou": {
+    "reading": "じゅぎょう",
+    "drops": [
+      1
+    ]
+  },
+  "宿題|shukudai": {
+    "reading": "しゅくだい",
+    "drops": [
+      0
+    ]
+  },
+  "本|hon": {
+    "reading": "ほん",
+    "drops": [
+      1
+    ]
+  },
+  "教科書|kyoukasho": {
+    "reading": "きょうかしょ",
+    "drops": [
+      3
+    ]
+  },
+  "ノート|nooto": {
+    "reading": "ノート",
+    "drops": [
+      1
+    ]
+  },
+  "鉛筆|enpitsu": {
+    "reading": "えんぴつ",
+    "drops": [
+      0
+    ]
+  },
+  "消しゴム|keshigomu": {
+    "reading": "けしゴム",
+    "drops": [
+      0
+    ]
+  },
+  "辞書|jisho": {
+    "reading": "じしょ",
+    "drops": [
+      1
+    ]
+  },
+  "質問|shitsumon": {
+    "reading": "しつもん",
+    "drops": [
+      0
+    ]
+  },
+  "答え|kotae": {
+    "reading": "こたえ",
+    "drops": [
+      2
+    ]
+  },
+  "練習|renshuu": {
+    "reading": "れんしゅう",
+    "drops": [
+      0
+    ]
+  },
+  "試験|shiken": {
+    "reading": "しけん",
+    "drops": [
+      2
+    ]
+  },
+  "漢字|kanji": {
+    "reading": "かんじ",
+    "drops": [
+      0
+    ]
+  },
+  "ひらがな|hiragana": {
+    "reading": "ひらがな",
+    "drops": [
+      3
+    ]
+  },
+  "カタカナ|katakana": {
+    "reading": "かたかな",
+    "drops": [
+      3
+    ]
+  },
+  "日本語|nihongo": {
+    "reading": "にほんご",
+    "drops": [
+      0
+    ]
+  },
+  "行く|iku": {
+    "reading": "いく",
+    "drops": [
+      0
+    ]
+  },
+  "来る|kuru": {
+    "reading": "くる",
+    "drops": [
+      1
+    ]
+  },
+  "帰る|kaeru": {
+    "reading": "かえる",
+    "drops": [
+      1
+    ]
+  },
+  "食べる|taberu": {
+    "reading": "たべる",
+    "drops": [
+      2
+    ]
+  },
+  "飲む|nomu": {
+    "reading": "のむ",
+    "drops": [
+      1
+    ]
+  },
+  "見る|miru": {
+    "reading": "みる",
+    "drops": [
+      1
+    ]
+  },
+  "聞く|kiku": {
+    "reading": "きく",
+    "drops": [
+      0
+    ]
+  },
+  "話す|hanasu": {
+    "reading": "はなす",
+    "drops": [
+      2
+    ]
+  },
+  "読む|yomu": {
+    "reading": "よむ",
+    "drops": [
+      1
+    ]
+  },
+  "書く|kaku": {
+    "reading": "かく",
+    "drops": [
+      1
+    ]
+  },
+  "買う|kau": {
+    "reading": "かう",
+    "drops": [
+      0
+    ]
+  },
+  "待つ|matsu": {
+    "reading": "まつ",
+    "drops": [
+      1
+    ]
+  },
+  "会う|au": {
+    "reading": "あう",
+    "drops": [
+      1
+    ]
+  },
+  "起きる|okiru": {
+    "reading": "おきる",
+    "drops": [
+      2
+    ]
+  },
+  "寝る|neru": {
+    "reading": "ねる",
+    "drops": [
+      0
+    ]
+  },
+  "使う|tsukau": {
+    "reading": "つかう",
+    "drops": [
+      0
+    ]
+  },
+  "作る|tsukuru": {
+    "reading": "つくる",
+    "drops": [
+      2
+    ]
+  },
+  "洗う|arau": {
+    "reading": "あらう",
+    "drops": [
+      0
+    ]
+  },
+  "大きい|ookii": {
+    "reading": "おおきい",
+    "drops": [
+      3
+    ]
+  },
+  "小さい|chiisai": {
+    "reading": "ちいさい",
+    "drops": [
+      3
+    ]
+  },
+  "新しい|atarashii": {
+    "reading": "あたらしい",
+    "drops": [
+      4
+    ]
+  },
+  "古い|furui": {
+    "reading": "ふるい",
+    "drops": [
+      2
+    ]
+  },
+  "高い|takai": {
+    "reading": "たかい",
+    "drops": [
+      2
+    ]
+  },
+  "安い|yasui": {
+    "reading": "やすい",
+    "drops": [
+      2
+    ]
+  },
+  "長い|nagai": {
+    "reading": "ながい",
+    "drops": [
+      2
+    ]
+  },
+  "短い|mijikai": {
+    "reading": "みじかい",
+    "drops": [
+      3
+    ]
+  },
+  "重い|omoi": {
+    "reading": "おもい",
+    "drops": [
+      0
+    ]
+  },
+  "軽い|karui": {
+    "reading": "かるい",
+    "drops": [
+      0
+    ]
+  },
+  "早い|hayai": {
+    "reading": "はやい",
+    "drops": [
+      2
+    ]
+  },
+  "忙しい|isogashii": {
+    "reading": "いそがしい",
+    "drops": [
+      4
+    ]
+  },
+  "楽しい|tanoshii": {
+    "reading": "たのしい",
+    "drops": [
+      3
+    ]
+  },
+  "難しい|muzukashii": {
+    "reading": "むずかしい",
+    "drops": [
+      4,
+      0
+    ]
+  },
+  "おいしい|oishii": {
+    "reading": "おいしい",
+    "drops": [
+      0,
+      3
+    ]
+  },
+  "便利|benri": {
+    "reading": "べんり",
+    "drops": [
+      1
+    ]
+  },
+  "静か|shizuka": {
+    "reading": "しずか",
+    "drops": [
+      1
+    ]
+  },
+  "きれい|kirei": {
+    "reading": "きれい",
+    "drops": [
+      1
+    ]
+  },
+  "天気|tenki": {
+    "reading": "てんき",
+    "drops": [
+      1
+    ]
+  },
+  "晴れ|hare": {
+    "reading": "はれ",
+    "drops": [
+      2
+    ]
+  },
+  "曇り|kumori": {
+    "reading": "くもり",
+    "drops": [
+      3
+    ]
+  },
+  "雨|ame": {
+    "reading": "あめ",
+    "drops": [
+      1
+    ]
+  },
+  "雪|yuki": {
+    "reading": "ゆき",
+    "drops": [
+      2
+    ]
+  },
+  "風|kaze": {
+    "reading": "かぜ",
+    "drops": [
+      0
+    ]
+  },
+  "雲|kumo": {
+    "reading": "くも",
+    "drops": [
+      1
+    ]
+  },
+  "空|sora": {
+    "reading": "そら",
+    "drops": [
+      1
+    ]
+  },
+  "暑い|atsui": {
+    "reading": "あつい",
+    "drops": [
+      2
+    ]
+  },
+  "寒い|samui": {
+    "reading": "さむい",
+    "drops": [
+      2
+    ]
+  },
+  "涼しい|suzushii": {
+    "reading": "すずしい",
+    "drops": [
+      3
+    ]
+  },
+  "暖かい|atatakai": {
+    "reading": "あたたかい",
+    "drops": [
+      4
+    ]
+  },
+  "春|haru": {
+    "reading": "はる",
+    "drops": [
+      1
+    ]
+  },
+  "夏|natsu": {
+    "reading": "なつ",
+    "drops": [
+      2
+    ]
+  },
+  "秋|aki": {
+    "reading": "あき",
+    "drops": [
+      1
+    ]
+  },
+  "冬|fuyu": {
+    "reading": "ふゆ",
+    "drops": [
+      2
+    ]
+  },
+  "傘|kasa": {
+    "reading": "かさ",
+    "drops": [
+      1
+    ]
+  },
+  "気温|kion": {
+    "reading": "きおん",
+    "drops": [
+      0
+    ]
+  },
+  "店|mise": {
+    "reading": "みせ",
+    "drops": [
+      2
+    ]
+  },
+  "値段|nedan": {
+    "reading": "ねだん",
+    "drops": [
+      0
+    ]
+  },
+  "円|en": {
+    "reading": "えん",
+    "drops": [
+      1
+    ]
+  },
+  "現金|genkin": {
+    "reading": "げんきん",
+    "drops": [
+      3
+    ]
+  },
+  "クレジットカード|kurejitto kaado": {
+    "reading": "クレジットカード",
+    "drops": [
+      6
+    ]
+  },
+  "レシート|reshiito": {
+    "reading": "レシート",
+    "drops": [
+      2
+    ]
+  },
+  "試着|shichaku": {
+    "reading": "しちゃく",
+    "drops": [
+      0
+    ]
+  },
+  "サイズ|saizu": {
+    "reading": "サイズ",
+    "drops": [
+      1
+    ]
+  },
+  "服|fuku": {
+    "reading": "ふく",
+    "drops": [
+      2
+    ]
+  },
+  "シャツ|shatsu": {
+    "reading": "シャツ",
+    "drops": [
+      1
+    ]
+  },
+  "ズボン|zubon": {
+    "reading": "ズボン",
+    "drops": [
+      2,
+      1
+    ]
+  },
+  "靴|kutsu": {
+    "reading": "くつ",
+    "drops": [
+      2
+    ]
+  },
+  "靴下|kutsushita": {
+    "reading": "くつした",
+    "drops": [
+      2,
+      4
+    ]
+  },
+  "帽子|boushi": {
+    "reading": "ぼうし",
+    "drops": [
+      0
+    ]
+  },
+  "かばん|kaban": {
+    "reading": "かばん",
+    "drops": [
+      0
+    ]
+  },
+  "色|iro": {
+    "reading": "いろ",
+    "drops": [
+      2
+    ]
+  },
+  "袋|fukuro": {
+    "reading": "ふくろ",
+    "drops": [
+      3
+    ]
+  },
+  "ねこ|neko": {
+    "reading": "ねこ",
+    "drops": [
+      1
+    ]
+  },
+  "いぬ|inu": {
+    "reading": "いぬ",
+    "drops": [
+      2
+    ]
+  },
+  "すし|sushi": {
+    "reading": "すし",
+    "drops": [
+      2,
+      1
+    ]
+  },
+  "みず|mizu": {
+    "reading": "みず",
+    "drops": [
+      0
+    ]
+  },
+  "さくら|sakura": {
+    "reading": "さくら",
+    "drops": [
+      0
+    ]
+  },
+  "ほん|hon": {
+    "reading": "ほん",
+    "drops": [
+      1
+    ]
+  },
+  "きって|kitte": {
+    "reading": "きって",
+    "drops": [
+      0
+    ]
+  },
+  "がっこう|gakkou": {
+    "reading": "がっこう",
+    "drops": [
+      0
+    ]
+  },
+  "きょう|kyou": {
+    "reading": "きょう",
+    "drops": [
+      1
+    ]
+  }
+}

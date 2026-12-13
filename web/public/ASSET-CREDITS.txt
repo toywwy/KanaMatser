@@ -1,0 +1,36 @@
+Stroke path data: © Ulrich Apel and the KanjiVG contributors.
+Source revision: https://github.com/KanjiVG/kanjivg/tree/9b39713b8901dbd8ac7fc69d27935168e3e44553
+License: Creative Commons Attribution-ShareAlike 3.0
+https://creativecommons.org/licenses/by-sa/3.0/
+Adaptation: The app retains the ordered SVG path geometry from the source,
+removes its other metadata, and combines paths when rendering multi-kana entries.
+The adapted source paths are in src/data/strokes.json and use the same license.
+
+Pitch accent notation was provided by Uros O. through Kanjium.
+Source revision: https://github.com/mifunetoshiro/kanjium/blob/9ebca4589565c696e7c39e089e2e928ad65f678c/data/source_files/raw/accents.txt
+License: Creative Commons Attribution-ShareAlike 4.0 International
+https://creativecommons.org/licenses/by-sa/4.0/
+Adaptation: Selected word and reading pairs, converted to JSON, with alternate
+spellings mapped to lesson entries. The adapted subset in src/data/pitch-kanjium.json
+is distributed under the same license.
+
+Supplementary Tokyo pitch information: Wiktionary contributors, CC BY-SA 4.0.
+https://en.wiktionary.org/wiki/Wiktionary:Copyrights
+The readings and accent-drop positions, including separately marked accent groups,
+are adapted to src/data/pitch-wiktionary.json from these entries:
+https://en.wiktionary.org/wiki/お休みなさい
+https://en.wiktionary.org/wiki/ごめんなさい
+https://en.wiktionary.org/wiki/宜しくお願いします
+https://en.wiktionary.org/wiki/お元気ですか
+https://en.wiktionary.org/wiki/行って来ます
+https://en.wiktionary.org/wiki/行ってらっしゃい
+https://en.wiktionary.org/wiki/ただいま
+https://en.wiktionary.org/wiki/頂きます
+https://en.wiktionary.org/wiki/ご馳走様でした
+https://en.wiktionary.org/wiki/いくら
+https://en.wiktionary.org/wiki/おはようございます
+https://en.wiktionary.org/wiki/ありがとうございます
+
+Klee One: © 2020 The Klee Project Authors.
+Source: https://github.com/fontworks-fonts/Klee
+License: SIL Open Font License 1.1. See Klee-OFL.txt.

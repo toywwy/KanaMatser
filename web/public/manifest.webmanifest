@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Kana Master",
+  "short_name": "가나 노트",
+  "lang": "ko",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f4f4",
+  "theme_color": "#f4f4f4",
+  "icons": [
+    { "src": "/icons/kana-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/kana-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest'
+import { vocabulary } from './data/vocabulary'
+import { words } from './data/extended'
+import { memoryPool } from './memorize'
+import { pitchAccentFor, pitchContour, pitchMoras } from './pitchModel'
+
+describe('일본어 높낮이', () => {
+  it('요음은 앞 글자와 함께, 촉음과 장음 부호는 한 박씩 표시한다', () => {
+    expect(pitchMoras('がっこう')).toEqual(['が', 'っ', 'こ', 'う'])
+    expect(pitchMoras('きょう')).toEqual(['きょ', 'う'])
+    expect(pitchMoras('コーヒー')).toEqual(['コ', 'ー', 'ヒ', 'ー'])
+  })
+
+  it('평판, 첫 박 내림, 단어 중간 내림, 단어 끝 내림을 구분한다', () => {
+    expect(pitchAccentFor('学校', 'gakkou')).toEqual([{ reading: 'がっこう', drops: [0] }])
+    expect(pitchContour('がっこう', 0).map(unit => unit.high)).toEqual([false, true, true, true])
+    expect(pitchContour('あめ', 1).map(unit => unit.high)).toEqual([true, false])
+    expect(pitchContour('はなす', 2).map(unit => unit.high)).toEqual([false, true, false])
+    expect(pitchContour('はし', 2).at(-1)).toEqual({ mora: 'し', high: true, connects: true })
+    expect(pitchContour('はし', 0).at(-1)?.connects).toBe(false)
+  })
+
+  it('같은 가나 읽기도 표기가 다르면 각각 확인된 높낮이를 사용한다', () => {
+    expect(pitchAccentFor('箸', 'hashi')).toEqual([{ reading: 'はし', drops: [1] }])
+    expect(pitchAccentFor('橋', 'hashi')).toEqual([{ reading: 'はし', drops: [2] }])
+    expect(pitchAccentFor('四', 'yon')?.[0].reading).toBe('よん')
+    expect(pitchAccentFor('四', 'shi')).toBeUndefined()
+    expect(pitchAccentFor('あ', 'a')).toBeUndefined()
+    expect(pitchAccentFor('いってらっしゃい', 'itterasshai')?.[0].drops).toEqual([6])
+    expect(pitchAccentFor('ただいま', 'tadaima')?.[0].drops).toEqual([4, 0])
+    expect(pitchAccentFor('いくら', 'ikura')?.[0].drops).toEqual([1])
+    expect(pitchAccentFor('よろしくお願いします', 'yoroshiku onegaishimasu')?.map(group => group.drops[0])).toEqual([0, 0, 2])
+  })
+
+  it('수록 사전 값이 실제 카드와 모라 수에 맞는다', () => {
+    const cards = [...vocabulary, ...words.map(([glyph,,,romaji]) => ({ glyph, romaji }))]
+    const missing = new Set<string>()
+    const verified = new Set<string>()
+    for (const { glyph, romaji } of cards) {
+      const accent = pitchAccentFor(glyph, romaji)
+      if (!accent) {
+        missing.add(glyph)
+        continue
+      }
+      for (const { reading, drops } of accent) {
+        expect(drops.length).toBeGreaterThan(0)
+        expect(drops.every(drop => Number.isInteger(drop) && drop >= 0 && drop <= pitchMoras(reading).length)).toBe(true)
+      }
+      verified.add(`${glyph}|${romaji}`)
+    }
+    expect(verified.size).toBe(224)
+    expect([...missing]).toEqual(['またね'])
+  })
+
+  it('문장 카드는 표현 전체의 발음이 확인된 경우만 표시한다', () => {
+    const phrases = memoryPool('sentences', 'glyph', false)
+    const verified = phrases.filter(phrase => pitchAccentFor(phrase.glyph, phrase.romaji))
+    expect(verified.map(phrase => phrase.glyph)).toEqual([
+      'おはようございます。', 'こんにちは。', 'ありがとうございます。', 'すみません。',
+    ])
+    expect(pitchAccentFor('ありがとうございます。', 'arigatou gozaimasu')?.[0].drops).toEqual([2])
+    expect(pitchAccentFor('おはようございます。', 'ohayou gozaimasu')?.[0].drops).toEqual([8])
+  })
+})

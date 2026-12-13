@@ -1,0 +1,49 @@
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+
+interface Preferences {
+  theme: 'light' | 'dark' | 'system'
+  reading: 'korean' | 'romaji' | 'both'
+  font: 'print' | 'school'
+  rate: number
+  voice: string
+  goal: number
+  showMemorizeAnswers: boolean
+  shuffleMemorizeCards: boolean
+}
+
+const defaults: Preferences = {
+  theme: 'light', reading: 'korean', font: 'print', rate: 0.85, voice: '', goal: 20,
+  showMemorizeAnswers: false, shuffleMemorizeCards: true,
+}
+const key = 'kana-master-preferences'
+const PreferencesContext = createContext<[Preferences, (patch: Partial<Preferences>) => void]>([defaults, () => {}])
+
+export function PreferencesProvider({ children }: { children: ReactNode }) {
+  const [preferences, setPreferences] = useState<Preferences>(() => {
+    try {
+      return { ...defaults, ...JSON.parse(localStorage.getItem(key) ?? '{}') as Partial<Preferences> }
+    } catch {
+      return defaults
+    }
+  })
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = preferences.theme
+    document.documentElement.dataset.kanaFont = preferences.font
+    try {
+      localStorage.setItem(key, JSON.stringify(preferences))
+    } catch {
+      // Preferences still work for this tab when browser storage is unavailable.
+    }
+  }, [preferences])
+
+  return (
+    <PreferencesContext.Provider value={[preferences, patch => setPreferences(previous => ({ ...previous, ...patch }))]}>
+      {children}
+    </PreferencesContext.Provider>
+  )
+}
+
+export function usePreferences() {
+  return useContext(PreferencesContext)
+}

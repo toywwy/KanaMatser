@@ -1,0 +1,127 @@
+import { describe, expect, it } from 'vitest'
+import { vocabulary, vocabularyCategories, type VocabularyCategory } from './data/vocabulary'
+import { distinctAudioCards, markMemoryCard, memoryDeck, memoryPool, memoryReading, memorySwipe, memoryTap, searchVocabulary, startMemoryRound } from './memorize'
+
+describe('암기 카드', () => {
+  it('기본 가나를 중복 없이 요청한 수만큼 뽑고 음성의 동음 표기를 피한다', () => {
+    const pool = memoryPool('hiragana', 'glyph', false)
+    expect(pool).toHaveLength(46)
+    expect(new Set(memoryDeck(pool, 27).map(card => card.id)).size).toBe(27)
+    const katakana = memoryPool('katakana', 'audio', true)
+    expect(katakana.length).toBeGreaterThan(46)
+    expect(new Set(katakana.map(card => card.phoneticKey)).size).toBe(katakana.length)
+  })
+
+  it('단어·문장 카드의 뜻과 한글·로마자 발음 및 파(pa) 표기를 제공한다', () => {
+    const words = memoryPool('words', 'glyph', false)
+    const sentences = memoryPool('sentences', 'audio', false)
+    expect(words).toHaveLength(12)
+    expect(sentences).toHaveLength(12)
+    expect([...words, ...sentences].every(card => card.meaning && card.romaji && card.korean)).toBe(true)
+    expect(memoryPool('words', 'meaning', false)).toEqual(words)
+    expect(memoryPool('sentences', 'meaning', false)).toEqual(sentences)
+    const pa = memoryPool('hiragana', 'glyph', true).find(card => card.glyph === 'ぱ')!
+    expect(memoryReading(pa)).toBe('파(pa)')
+  })
+
+  it('기초 단어장 216개를 12개 카테고리로 나누고 선택한 장에서만 출제한다', () => {
+    const chapters = Object.keys(vocabularyCategories) as VocabularyCategory[]
+    const full = memoryPool('vocabulary', 'glyph', false)
+    expect(chapters).toHaveLength(12)
+    expect(full).toHaveLength(216)
+    expect(new Set(full.map(item => item.id)).size).toBe(216)
+    for (const chapter of chapters) {
+      const selected = memoryPool('vocabulary', 'glyph', false, chapter)
+      expect(selected).toEqual(vocabulary.filter(item => item.category === chapter))
+      expect(selected).toHaveLength(18)
+    }
+    const audio = memoryPool('vocabulary', 'audio', false)
+    expect(new Set(audio.map(item => item.romaji)).size).toBe(audio.length)
+    expect(audio.length).toBeLessThan(full.length)
+    expect(memoryPool('vocabulary', 'glyph', false, 'school')[0].example).toEqual({
+      japanese: '{学校|がっこう}にいってきます。',
+      korean: '학교에 다녀오겠습니다.',
+    })
+    const meaning = memoryPool('vocabulary', 'meaning', false, 'school')
+    expect(meaning).toEqual(memoryPool('vocabulary', 'glyph', false, 'school'))
+    expect(meaning[0]).toMatchObject({ glyph: '学校', meaning: '학교' })
+  })
+
+  it('모든 카드에 일본어 예문과 한국어 번역이 있고 가나가 예문에 나온다', () => {
+    for (const topic of ['hiragana', 'katakana', 'words', 'sentences', 'vocabulary'] as const) {
+      for (const item of memoryPool(topic, 'glyph', true)) {
+        expect(item.example.japanese).toMatch(/[ぁ-んァ-ヶ一-龯]/)
+        expect(item.example.korean).toMatch(/[가-힣]/)
+        expect(item.example.japanese.replace(/\{[^{}|]+\|[^{}|]+\}/g, '')).not.toMatch(/[{}|]/)
+        if (item.kanaId) expect(item.example.japanese).toContain(item.glyph)
+      }
+    }
+  })
+
+  it('목록에서 전체를 보여주고 표기, 뜻, 가나 읽기와 로마자로 검색한다', () => {
+    expect(searchVocabulary('all', '　')).toHaveLength(216)
+    expect(searchVocabulary('school', '')).toHaveLength(18)
+    for (const query of ['学校', '학교', 'がっこう', 'ガッコウ', ' ＧＡＫＫＯＵ ']) {
+      expect(searchVocabulary('school', query).map(item => item.glyph)).toContain('学校')
+    }
+    expect(searchVocabulary('people', 'gakkou')).toEqual([])
+    expect(searchVocabulary('all', 'zz-no-such-word')).toEqual([])
+  })
+
+  it('검색 후 듣기 카드에 같은 발음이 중복되지 않고 선택한 표기는 유지한다', () => {
+    const filtered = searchVocabulary('all', '買う')
+    expect(distinctAudioCards(filtered).map(item => item.glyph)).toContain('買う')
+    const allAudio = distinctAudioCards(searchVocabulary('all', ''))
+    expect(allAudio).toEqual(memoryPool('vocabulary', 'audio', false))
+  })
+
+  it('첫 라운드에서 몰랐던 카드만 반복하고 완료된 카드에는 응답을 더하지 않는다', () => {
+    const cards = memoryPool('hiragana', 'glyph', false).slice(0, 3)
+    const end = [false, true, false].reduce(markMemoryCard, startMemoryRound(cards))
+    expect(end.position).toBe(3)
+    expect(end.missed).toEqual([cards[0], cards[2]])
+    expect(markMemoryCard(end, false)).toBe(end)
+    const retry = [true, false].reduce(markMemoryCard, startMemoryRound(end.missed, 2, end.known))
+    expect(retry.known).toBe(2)
+    expect(retry.missed).toEqual([cards[2]])
+    expect(retry.number).toBe(2)
+  })
+
+  it('위아래 스와이프는 몰라요, 좌우 스와이프는 알아요로 처리한다', () => {
+    expect(memorySwipe(-70, 2)).toBe(true)
+    expect(memorySwipe(5, -70)).toBe(false)
+    expect(memorySwipe(70, -7)).toBe(true)
+    expect(memorySwipe(-5, 70)).toBe(false)
+    expect(memorySwipe(20, 40)).toBeUndefined()
+  })
+
+  it('이전 응답을 고치면 중복 집계 없이 오답 목록을 갱신한다', () => {
+    const cards = memoryPool('hiragana', 'glyph', false).slice(0, 3)
+    const start = startMemoryRound(cards, 2, 4)
+    const skipped = markMemoryCard(start, true, 1)
+    expect(skipped.position).toBe(0)
+    const wrong = markMemoryCard(skipped, false, 0)
+    expect(wrong.missed).toEqual([cards[0]])
+    expect(wrong.position).toBe(2)
+    const fixed = markMemoryCard(wrong, true, 0)
+    expect(fixed.known).toBe(6)
+    expect(fixed.missed).toEqual([])
+    expect(markMemoryCard(fixed, true, 0).known).toBe(6)
+    expect(markMemoryCard(fixed, false, 1).missed).toEqual([cards[1]])
+  })
+
+  it('가운데 3분의 1을 무시하고 양쪽 터치를 구분한다', () => {
+    expect(memoryTap(0)).toBe(false)
+    expect(memoryTap(.329)).toBe(false)
+    expect(memoryTap(.5)).toBeUndefined()
+    expect(memoryTap(1 / 3)).toBeUndefined()
+    expect(memoryTap(2 / 3)).toBe(true)
+    expect(memoryTap(1)).toBe(true)
+  })
+
+  it('순서대로 모드는 선택한 주제의 수록 순서를 유지한다', () => {
+    const category = memoryPool('vocabulary', 'glyph', false, 'school')
+    expect(memoryDeck(category, 2, false).map(card => card.glyph)).toEqual(['学校', '教室'])
+    expect(memoryDeck(category, category.length, false)).toEqual(category)
+  })
+})

@@ -1,0 +1,591 @@
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type FormEvent, type PointerEvent } from 'react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { vocabularyCategories, type VocabularyCategory } from './data/vocabulary'
+import { saveAttempt } from './history'
+import {
+  distinctAudioCards, markMemoryCard, memoryDeck, memoryPool, memoryReading, memorySwipe, memoryTap, memoryTopics,
+  searchVocabulary, startMemoryRound,
+  type MemoryItem, type MemoryPrompt, type MemoryTopic,
+} from './memorize'
+import { useSpeech } from './speech'
+import { usePreferences } from './preferences'
+import { PitchAccent } from './PitchAccent'
+import type { Attempt } from './study'
+
+interface MemorySetup {
+  topic: MemoryTopic
+  prompt: MemoryPrompt
+  deck: MemoryItem[]
+  autoplay?: boolean
+}
+
+const isKanaTopic = (topic: MemoryTopic) => topic === 'hiragana' || topic === 'katakana'
+type MemoryFeedback = 'known' | 'unknown'
+
+function ExampleLine({ text, highlight, showReading }: { text: string; highlight?: string; showReading: boolean }) {
+  function mark(value: string) {
+    if (!highlight) return value
+    return value.split(highlight).flatMap((part, index) =>
+      index === 0 ? [part] : [<mark key={index}>{highlight}</mark>, part],
+    )
+  }
+  return <p lang="ja">{text.split(/(\{[^{}|]+\|[^{}|]+\})/g).map((part, index) => {
+    const ruby = part.match(/^\{([^{}|]+)\|([^{}|]+)\}$/)
+    return ruby ? <ruby key={index}>{mark(ruby[1])}{showReading && <rt>{mark(ruby[2])}</rt>}</ruby>
+      : <span key={index}>{mark(part)}</span>
+  })}</p>
+}
+
+function CardExample({ item, prompt, shown }: { item: MemoryItem; prompt: MemoryPrompt; shown: boolean }) {
+  const japanese = <ExampleLine text={item.example.japanese}
+    highlight={item.kanaId ? item.glyph : undefined} showReading={shown} />
+  const korean = <p className="muted" lang="ko">{item.example.korean}</p>
+  return <aside className="surface memorize-example" aria-label="예문">
+    <h2>예문</h2>
+    {prompt === 'glyph' ? <>{japanese}{shown && korean}</> : <>{korean}{shown && japanese}</>}
+  </aside>
+}
+
+function MemoryCard({ item, topic, prompt, feedback, priorGrade, previous, next, grade, finish }: {
+  item: MemoryItem
+  topic: MemoryTopic
+  prompt: MemoryPrompt
+  feedback: MemoryFeedback | null
+  priorGrade?: boolean
+  previous?: () => void
+  next?: () => void
+  grade: (known: boolean, heard: boolean, shownAt: number, answerWasShown: boolean) => void
+  finish: () => void
+}) {
+  const speech = useSpeech()
+  const [preferences, updatePreferences] = usePreferences()
+  const [revealed, reveal] = useState(false)
+  const [heard, setHeard] = useState(false)
+  const [showGlyph, setShowGlyph] = useState(false)
+  const [shownAt] = useState(() => Date.now())
+  const origin = useRef<{ x: number; y: number; id: number } | null>(null)
+  const moved = useRef(false)
+  const submitted = useRef(false)
+  const cardButton = useRef<HTMLButtonElement>(null)
+  const audioButton = useRef<HTMLButtonElement>(null)
+  const audioPrompt = prompt === 'audio' && !showGlyph
+  const ready = !audioPrompt || heard || priorGrade !== undefined
+  const canGrade = ready && feedback === null
+  const autoShow = preferences.showMemorizeAnswers
+  const shown = revealed || autoShow || feedback !== null || priorGrade !== undefined
+  const border = feedback ?? (priorGrade === undefined ? undefined : priorGrade ? 'known' : 'unknown')
+  useEffect(() => {
+    const firstControl = audioPrompt ? audioButton : cardButton
+    firstControl.current?.focus({ preventScroll: true })
+  }, [audioPrompt])
+
+  function showAnswer() {
+    if (!ready || shown) return
+    reveal(true)
+    cardButton.current?.focus({ preventScroll: true })
+  }
+
+  function classify(known: boolean) {
+    if (!canGrade || submitted.current) return
+    submitted.current = true
+    grade(known, audioPrompt && heard, shownAt, shown)
+  }
+
+  function pointerStart(event: PointerEvent<HTMLButtonElement>) {
+    if (!canGrade || event.button !== 0 || !event.isPrimary) return
+    origin.current = { x: event.clientX, y: event.clientY, id: event.pointerId }
+    moved.current = false
+    // Capture only after movement so a tap preserves native button activation.
+  }
+
+  function pointerMove(event: PointerEvent<HTMLButtonElement>) {
+    const start = origin.current
+    if (!start || start.id !== event.pointerId) return
+    const x = event.clientX - start.x
+    const y = event.clientY - start.y
+    if (Math.max(Math.abs(x), Math.abs(y)) < 8) return
+    moved.current = true
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.setPointerCapture(event.pointerId)
+  }
+
+  function clearDrag() {
+    origin.current = null
+  }
+
+  function pointerEnd(event: PointerEvent<HTMLButtonElement>) {
+    const start = origin.current
+    if (!start || start.id !== event.pointerId) return
+    const mark = memorySwipe(event.clientX - start.x, event.clientY - start.y)
+    clearDrag()
+    if (mark !== undefined) {
+      moved.current = true
+      classify(mark)
+    }
+  }
+
+  const displayJapanese = shown || prompt === 'glyph' || showGlyph
+  const showAudioButton = prompt !== 'meaning' || shown
+  const cardText = displayJapanese
+    ? item.glyph
+    : prompt === 'meaning' ? item.meaning : heard ? '소리를 떠올려 보세요' : '먼저 음성을 들어 보세요'
+  return (
+    <div className="memorize-play">
+      <div className="memorize-scroll">
+        <div className="memorize-content">
+          <div className="memorize-gesture" data-feedback={border}>
+            <button ref={cardButton} type="button"
+              className={`surface flashcard memorize-card ${topic === 'sentences' ? 'memorize-sentence' : ''}`}
+              disabled={!canGrade} aria-expanded={shown}
+              onClick={event => {
+                if (submitted.current || (event.detail !== 0 && moved.current)) return
+                if (event.detail === 0) {
+                  showAnswer()
+                  return
+                }
+                const rect = event.currentTarget.getBoundingClientRect()
+                const mark = memoryTap((event.clientX - rect.left) / rect.width)
+                if (mark === undefined) showAnswer()
+                else classify(mark)
+              }}
+              onPointerDown={pointerStart} onPointerMove={pointerMove} onPointerUp={pointerEnd}
+              onPointerCancel={clearDrag}
+              onLostPointerCapture={event => {
+                if (event.target === event.currentTarget) clearDrag()
+              }}
+              onKeyDown={event => {
+                if (['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'].includes(event.key)) {
+                  event.preventDefault()
+                  if (!event.repeat) classify(event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+                }
+              }}>
+              <span className={`memorize-face${shown ? ' memorize-answer' : ''}`} aria-live="polite">
+                <strong lang={displayJapanese ? 'ja' : 'ko'}>{cardText}</strong>
+                {shown && !item.kanaId && <PitchAccent glyph={item.glyph} romaji={item.romaji} />}
+                <span className="exercise-answer">{shown ? memoryReading(item) : ready ? '가운데를 눌러 정답 보기' : '오른쪽 위 버튼으로 발음 듣기'}</span>
+                {shown && item.meaning && <span>{item.meaning}</span>}
+              </span>
+            </button>
+            {showAudioButton && <button ref={audioButton} type="button" className="action memorize-audio-button"
+              aria-label={speech.status === 'playing' ? '일본어 발음 재생 중' : '일본어 발음 듣기'}
+              disabled={speech.status === 'playing' || feedback !== null} onClick={async () => {
+                if (await speech.play(item.glyph)) setHeard(true)
+              }}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
+                strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M11 5L6 9H3v6h3l5 4V5ZM15 9a4 4 0 0 1 0 6m2.8-8.8a8 8 0 0 1 0 11.6" />
+              </svg>
+            </button>}
+            <span className="memorize-feedback" aria-live="polite">
+              {border === 'known' ? '알아요' : border === 'unknown' ? '몰라요' : ''}
+            </span>
+          </div>
+          {speech.error && <div className="action-row">
+            <p role="alert">{speech.error}</p>
+            {audioPrompt && !heard && <button type="button" className="action" onClick={() => setShowGlyph(true)}>
+              글자로 보고 계속
+            </button>}
+          </div>}
+          <CardExample item={item} prompt={prompt} shown={shown} />
+        </div>
+      </div>
+      <div className="memorize-controls" role="group" aria-label="암기 카드 조작">
+        <button type="button" className="action" onClick={previous} disabled={!previous || feedback !== null}>← 이전 카드</button>
+        <button type="button" className="action" onClick={next} disabled={!next || feedback !== null}>다음 카드 →</button>
+        <button type="button" className="action" disabled={!canGrade} onClick={() => classify(false)}>몰라요</button>
+        <button type="button" className="action primary" disabled={!canGrade} onClick={() => classify(true)}>알아요</button>
+        <button type="button" className="action" onClick={finish}>여기서 마치기</button>
+        <button type="button" className="action memorize-toggle" role="switch" aria-checked={autoShow} onClick={() => {
+          if (autoShow) reveal(true)
+          updatePreferences({ showMemorizeAnswers: !autoShow })
+        }}>
+          정답 표시 <span className="memorize-toggle-track" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function MemoryRun({ setup, reset }: { setup: MemorySetup; reset: () => void }) {
+  const [round, setRound] = useState(() => startMemoryRound(setup.deck))
+  const [sessionId] = useState(() => crypto.randomUUID())
+  const [ended, end] = useState(false)
+  const [unsaved, setUnsaved] = useState<Attempt[]>([])
+  const [saving, setSaving] = useState(false)
+  const [feedback, setFeedback] = useState<MemoryFeedback | null>(null)
+  const [shownPosition, setShownPosition] = useState(0)
+  const attempts = useRef(new Map<string, Attempt>())
+  const timer = useRef<number | undefined>(undefined)
+  const item = round.cards[shownPosition]
+  const playing = !!item && !ended
+  const waiting = !!round.missed.length && !ended
+  const remaining = round.cards.filter((_, index) => round.grades[index] !== true)
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+
+  async function persist(attempt: Attempt) {
+    let failed = false
+    try {
+      await saveAttempt(attempt, { replace: true })
+    } catch {
+      failed = true
+    }
+    if (attempts.current.get(attempt.id) !== attempt) return
+    setUnsaved(previous => {
+      const others = previous.filter(saved => saved.id !== attempt.id)
+      return failed ? [...others, attempt] : others
+    })
+  }
+
+  function grade(known: boolean, heard: boolean, shownAt: number, answerWasShown: boolean) {
+    const now = Date.now()
+    if (item.kanaId) {
+      const id = `${sessionId}:${round.number}:${shownPosition}`
+      const original = attempts.current.get(id)
+      const attempt: Attempt = {
+        ...(original ?? {
+          id,
+          sessionId,
+          kanaId: item.kanaId,
+          questionType: heard ? 'audio-card' : 'glyph-card',
+          skill: heard ? 'audio-to-glyph' : 'glyph-to-reading',
+          source: 'self-assessment',
+          responseMs: Math.min(86_400_000, Math.max(0, now - shownAt)),
+          answeredAt: now,
+          isRetry: round.number > 1,
+        }),
+        result: known ? 'known' : 'unknown',
+        rating: known ? 'good' : 'again',
+      }
+      attempts.current.set(id, attempt)
+      void persist(attempt)
+    }
+    const updated = markMemoryCard(round, known, shownPosition)
+    setRound(updated)
+    setFeedback(known ? 'known' : 'unknown')
+    timer.current = window.setTimeout(() => {
+      setFeedback(null)
+      const next = shownPosition + 1
+      const justCompleted = round.position !== round.cards.length && updated.position === round.cards.length
+      setShownPosition(justCompleted || next >= round.cards.length ? updated.position : next)
+    }, answerWasShown ? 280 : 700)
+  }
+
+  function finish() {
+    window.clearTimeout(timer.current)
+    setFeedback(null)
+    end(true)
+  }
+
+  async function retrySave() {
+    setSaving(true)
+    await Promise.all(unsaved.filter(attempt => attempts.current.get(attempt.id) === attempt).map(persist))
+    setSaving(false)
+  }
+
+  return (
+    <section className={playing ? 'memorize-active' : undefined}>
+      <header className="page-intro">
+        <h1>{memoryTopics[setup.topic]} 암기 카드</h1>
+        {playing && <p role="status">
+          {round.number}라운드 · {shownPosition + 1} / {round.cards.length} ·
+          {' '}<span data-missed={round.missed.length > 0}>틀림 {round.missed.length}개</span>
+        </p>}
+      </header>
+      {unsaved.length > 0 && <div className="action-row">
+        <p role="alert">{unsaved.length}개의 가나 응답을 학습 기록에 저장하지 못했어요.</p>
+        <button type="button" className="action" disabled={saving} onClick={() => void retrySave()}>저장 다시 시도</button>
+      </div>}
+      {playing ? <MemoryCard key={`${round.number}:${shownPosition}`} item={item} topic={setup.topic}
+        prompt={setup.prompt} feedback={feedback} grade={grade} finish={finish} priorGrade={round.grades[shownPosition]}
+        previous={shownPosition > 0 ? () => setShownPosition(shownPosition - 1) : undefined}
+        next={shownPosition + 1 < round.cards.length || round.position === round.cards.length
+          ? () => setShownPosition(shownPosition + 1) : undefined} /> : <div className="surface stack">
+        <h2>{waiting ? `${round.number}라운드 완료` : '암기 결과'}</h2>
+        <p role="status">알아요 {round.known}개 · 남은 카드 {remaining.length}개</p>
+        {remaining.length > 0 && <p className="glyph-line" lang="ja">{remaining.map(card => card.glyph).join(' · ')}</p>}
+        {waiting && <button type="button" className="action primary"
+          onClick={() => {
+            setRound(startMemoryRound(round.missed, round.number + 1, round.known))
+            setShownPosition(0)
+          }}>
+          몰랐던 카드 {round.missed.length}개 다시 보기
+        </button>}
+        <div className="action-row">
+          <button type="button" className="action" onClick={() => {
+            end(false)
+            setShownPosition(Math.min(shownPosition, round.cards.length - 1))
+          }}>← 이전 카드</button>
+          {waiting && <button type="button" className="action" onClick={() => end(true)}>여기서 마치기</button>}
+          <button type="button" className="action" onClick={reset}>새 암기 시작</button>
+        </div>
+      </div>}
+    </section>
+  )
+}
+
+function MemoryAutoplay({ setup, reset }: { setup: MemorySetup; reset: () => void }) {
+  const [index, setIndex] = useState(0)
+  const [phase, setPhase] = useState<'playing' | 'paused' | 'complete'>('playing')
+  const speech = useSpeech()
+  const item = setup.deck[index]
+  const last = index === setup.deck.length - 1
+  const play = useEffectEvent(speech.play)
+
+  useEffect(() => {
+    if (phase !== 'playing') return
+    let active = true
+    let timer: number | undefined
+    void Promise.resolve().then(() => active && play(item.glyph)).then(played => {
+      if (!active) return
+      if (!played) {
+        setPhase('paused')
+        return
+      }
+      timer = window.setTimeout(() => {
+        if (last) setPhase('complete')
+        else setIndex(index + 1)
+      }, 2000)
+    })
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+    }
+  }, [index, item.glyph, last, phase])
+
+  function move(delta: number) {
+    speech.stop()
+    if (phase === 'complete') setPhase('paused')
+    setIndex(index + delta)
+  }
+
+  function togglePlayback() {
+    if (phase === 'playing') {
+      speech.stop()
+      setPhase('paused')
+    } else {
+      if (phase === 'complete') setIndex(0)
+      setPhase('playing')
+    }
+  }
+
+  return <section className="memorize-active">
+    <header className="page-intro">
+      <h1>{memoryTopics[setup.topic]} 자동 재생</h1>
+      <p role="status">{index + 1} / {setup.deck.length} · {phase === 'complete' ? '재생 완료'
+        : phase === 'paused' ? '일시정지' : speech.status === 'playing' ? '발음 재생 중' : '자동 재생 중'}</p>
+    </header>
+    <div className="memorize-play">
+      <div className="memorize-scroll">
+        <div className="memorize-content" key={item.id}>
+          <div className={`surface flashcard memorize-card memorize-autoplay-card ${setup.topic === 'sentences' ? 'memorize-sentence' : ''}`}>
+            <div className="memorize-face">
+              <strong lang="ja">{item.glyph}</strong>
+              {!item.kanaId && <PitchAccent glyph={item.glyph} romaji={item.romaji} />}
+              <span className="exercise-answer">{memoryReading(item)}</span>
+              {item.meaning && <span>{item.meaning}</span>}
+            </div>
+          </div>
+          <CardExample item={item} prompt="glyph" shown />
+        </div>
+      </div>
+      {speech.error && <p role="alert">{speech.error}</p>}
+      <div className="memorize-controls" role="group" aria-label="자동 재생 조작">
+        <button type="button" className="action" onClick={() => move(-1)} disabled={index === 0}>← 이전 카드</button>
+        <button type="button" className="action" onClick={() => move(1)} disabled={last}>다음 카드 →</button>
+        <button type="button" className="action" onClick={reset}>여기서 마치기</button>
+        <button type="button" className="action primary" onClick={togglePlayback}>
+          {phase === 'playing' ? '일시정지' : phase === 'complete' ? '처음부터 재생' : speech.error ? '재생 다시 시도' : '재생 계속'}
+        </button>
+      </div>
+    </div>
+  </section>
+}
+
+const vocabularyGroups = Object.entries(vocabularyCategories)
+const vocabularyCategory = (value: string | null): VocabularyCategory | 'all' =>
+  value && Object.hasOwn(vocabularyCategories, value) ? value as VocabularyCategory : 'all'
+
+function VocabularyList({ prompt, start, close }: {
+  prompt: MemoryPrompt
+  start: (items: readonly MemoryItem[]) => void
+  close: () => void
+}) {
+  const location = useLocation()
+  const [params, setParams] = useSearchParams()
+  const category = vocabularyCategory(params.get('category'))
+  const query = params.get('q') ?? ''
+  const [expanded, setExpanded] = useState<string>()
+  const [spoken, setSpoken] = useState<string>()
+  const speech = useSpeech()
+  const items = useMemo(() => searchVocabulary(category, query), [category, query])
+  const deck = prompt === 'audio' ? distinctAudioCards(items) : items
+
+  useEffect(() => { window.scrollTo(0, 0) }, [])
+
+  function changeFilter(name: 'category' | 'q', value: string) {
+    const next = new URLSearchParams(params)
+    if (value) next.set(name, value)
+    else next.delete(name)
+    setParams(next, { replace: true, state: location.state })
+  }
+
+  return <section>
+    <header className="page-intro">
+      <h1>기초 일본어 단어장 목록</h1>
+      <button className="action" type="button" onClick={close}>← 암기 설정</button>
+    </header>
+    <div className="surface stack">
+      <div className="form-grid">
+        <label>단어장 카테고리<select value={category}
+          onChange={event => changeFilter('category', event.target.value)}>
+          <option value="all">전체 카테고리</option>
+          {vocabularyGroups.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select></label>
+        <label>단어 검색<input type="search" className="answer-input" value={query}
+          placeholder="학교, がっこう, gakkou" onChange={event => changeFilter('q', event.target.value)} /></label>
+      </div>
+      <div className="action-row vocabulary-list-actions">
+        <p role="status">{items.length ? `${items.length}개 단어` : '검색 결과가 없어요.'}</p>
+        <button type="button" className="action primary" disabled={!deck.length} onClick={() => start(deck)}>
+          이 범위로 암기 시작{deck.length > 0 ? ` (${deck.length}개)` : ''}
+        </button>
+      </div>
+      {speech.error && <p role="alert">{speech.error}</p>}
+    </div>
+    <div className="stack vocabulary-list">
+      {vocabularyGroups.map(([key, name]) => {
+        const group = items.filter(item => item.category === key)
+        if (!group.length) return null
+        return <section key={key} className="surface vocabulary-group" aria-labelledby={`vocabulary-${key}`}>
+          <h2 id={`vocabulary-${key}`}>{name}</h2>
+          <ul>
+            {group.map(item => {
+              const open = expanded === item.id
+              const playing = spoken === item.id && speech.status === 'playing'
+              return <li key={item.id} className="vocabulary-entry">
+                <button type="button" className="vocabulary-summary" aria-expanded={open}
+                  onClick={() => setExpanded(open ? undefined : item.id)}>
+                  <strong lang="ja">{item.glyph}</strong><span>{item.meaning}</span>
+                  <span className="vocabulary-chevron" aria-hidden="true">{open ? '⌃' : '⌄'}</span>
+                </button>
+                <button type="button" className="action vocabulary-audio" disabled={playing}
+                  aria-label={`${item.glyph} ${playing ? '발음 재생 중' : '발음 듣기'}`}
+                  onClick={() => { setSpoken(item.id); void speech.play(item.glyph) }}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
+                    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M11 5L6 9H3v6h3l5 4V5ZM15 9a4 4 0 0 1 0 6m2.8-8.8a8 8 0 0 1 0 11.6" />
+                  </svg>
+                </button>
+                {open && <div className="vocabulary-detail">
+                  <p>{memoryReading(item)}</p>
+                  <PitchAccent glyph={item.glyph} romaji={item.romaji} />
+                  <CardExample item={item} prompt="glyph" shown />
+                </div>}
+              </li>
+            })}
+          </ul>
+        </section>
+      })}
+    </div>
+  </section>
+}
+
+export function MemorizePage() {
+  const [preferences, updatePreferences] = usePreferences()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const state = location.state as { memorySetup?: MemorySetup; fromSetup?: boolean } | null
+  const setup = state?.memorySetup
+  const showingList = new URLSearchParams(location.search).get('view') === 'vocabulary'
+  const [topic, setTopic] = useState<MemoryTopic>('hiragana')
+  const [prompt, setPrompt] = useState<MemoryPrompt>('glyph')
+  const [extended, setExtended] = useState(false)
+  const [category, setCategory] = useState<VocabularyCategory | 'all'>('all')
+  const [count, setCount] = useState('10')
+  const [vocabularyCount, setVocabularyCount] = useState<string>()
+  const isVocabulary = topic === 'vocabulary'
+  const pool = useMemo(() => memoryPool(topic, prompt, extended, category), [topic, prompt, extended, category])
+  const currentCount = isVocabulary ? vocabularyCount ?? String(pool.length) : count
+  const selected = currentCount === '' ? '' : Math.min(Number(currentCount), pool.length)
+  const updateCount = isVocabulary ? setVocabularyCount : setCount
+  const canStart = typeof selected === 'number' && Number.isInteger(selected) && selected > 0
+  const isKana = isKanaTopic(topic)
+
+  function start(autoplay = false) {
+    if (canStart) {
+      const memorySetup: MemorySetup = { topic, prompt, deck: memoryDeck(pool, selected, preferences.shuffleMemorizeCards), autoplay }
+      void navigate('?session=1', { state: { memorySetup } })
+    }
+  }
+
+  if (setup) {
+    const reset = () => void navigate(-1)
+    return setup.autoplay ? <MemoryAutoplay key={location.key} setup={setup} reset={reset} />
+      : <MemoryRun key={location.key} setup={setup} reset={reset} />
+  }
+  if (showingList) {
+    return <VocabularyList prompt={prompt}
+      close={() => { if (state?.fromSetup) void navigate(-1); else void navigate('/memorize', { replace: true }) }}
+      start={items => {
+        const deck = memoryDeck(items, items.length, preferences.shuffleMemorizeCards)
+        const memorySetup: MemorySetup = { topic: 'vocabulary', prompt, deck }
+        void navigate('?session=1', { state: { memorySetup } })
+      }} />
+  }
+
+  return (
+    <section>
+      <header className="page-intro"><h1>암기 카드</h1><p>모르는 카드만 다음 라운드에 다시 나와요.</p></header>
+      <form className="surface stack" onSubmit={(event: FormEvent<HTMLFormElement>) => { event.preventDefault(); start() }}>
+        <div className="form-grid">
+          <label className="memorize-topic">암기할 내용<select value={topic} onChange={event => {
+            const next = event.target.value as MemoryTopic
+            setTopic(next)
+            if (next === 'vocabulary') setVocabularyCount(undefined)
+            if (isKanaTopic(next) && prompt === 'meaning') setPrompt('glyph')
+          }}>
+            {Object.entries(memoryTopics).map(([key, title]) => <option value={key} key={key}>{title}</option>)}
+          </select></label>
+          {isVocabulary && <label className="memorize-category">단어장 카테고리
+            <select value={category} onChange={event => {
+              setCategory(event.target.value as VocabularyCategory | 'all')
+              setVocabularyCount(undefined)
+            }}>
+              <option value="all">전체 카테고리</option>
+              {Object.entries(vocabularyCategories).map(([key, name]) => <option value={key} key={key}>{name}</option>)}
+            </select>
+          </label>}
+          <label>카드 앞면<select value={prompt} onChange={event => setPrompt(event.target.value as MemoryPrompt)}>
+            <option value="glyph">글자 보기</option>
+            <option value="audio">소리 듣기</option>
+            {!isKana && <option value="meaning">뜻 먼저 보기</option>}
+          </select></label>
+          <label>처음 나올 카드 수
+            <input className="answer-input" type="number" inputMode="numeric" min={1} max={pool.length} required
+              value={selected} onChange={event => updateCount(event.target.value)} />
+          </label>
+          <button type="button" className="action memorize-count" onClick={() => updateCount(String(pool.length))}>전체 {pool.length}개</button>
+          <button type="button" className="action memorize-toggle" role="switch" aria-label="무작위 출제"
+            aria-checked={preferences.shuffleMemorizeCards}
+            onClick={() => updatePreferences({ shuffleMemorizeCards: !preferences.shuffleMemorizeCards })}>
+            {preferences.shuffleMemorizeCards ? '무작위' : '순서대로'}
+            <span className="memorize-toggle-track" aria-hidden="true" />
+          </button>
+        </div>
+        {isKana && <label className="memorize-check"><input type="checkbox" checked={extended}
+          onChange={event => setExtended(event.target.checked)} />탁음·반탁음·요음 포함</label>}
+        <p className="muted">
+          탭은 왼쪽이 ‘몰라요’, 오른쪽이 ‘알아요’예요.
+          스와이프는 위·아래가 ‘몰라요’, 좌·우가 ‘알아요’예요.
+          응답하면 정답을 잠깐 보여준 뒤 다음 카드로 넘어가요.
+        </p>
+        <div className="form-grid">
+          <button type="submit" className="action primary" disabled={!canStart}>암기 시작</button>
+          <button type="button" className="action" disabled={!canStart} onClick={() => start(true)}>자동 재생 시작</button>
+        </div>
+        {isVocabulary && <button type="button" className="action" onClick={() => {
+          void navigate(`?view=vocabulary&category=${category}`, { state: { fromSetup: true } })
+        }}>목록 보기</button>}
+      </form>
+    </section>
+  )
+}

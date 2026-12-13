@@ -1,0 +1,18 @@
+{
+  "おやすみなさい|oyasuminasai": [{ "reading": "おやすみなさい", "drops": [6, 0] }],
+  "ごめんなさい|gomennasai": [{ "reading": "ごめんなさい", "drops": [5] }],
+  "よろしくお願いします|yoroshiku onegaishimasu": [
+    { "reading": "よろしく", "drops": [0] },
+    { "reading": "おねがい", "drops": [0] },
+    { "reading": "します", "drops": [2] }
+  ],
+  "お元気ですか|ogenki desu ka": [{ "reading": "おげんきですか", "drops": [2] }],
+  "いってきます|itte kimasu": [{ "reading": "いってきます", "drops": [5] }],
+  "いってらっしゃい|itterasshai": [{ "reading": "いってらっしゃい", "drops": [6] }],
+  "ただいま|tadaima": [{ "reading": "ただいま", "drops": [4, 0] }],
+  "いただきます|itadakimasu": [{ "reading": "いただきます", "drops": [5] }],
+  "ごちそうさまでした|gochisousama deshita": [{ "reading": "ごちそーさまでした", "drops": [7] }],
+  "いくら|ikura": [{ "reading": "いくら", "drops": [1] }],
+  "おはようございます|ohayou gozaimasu": [{ "reading": "おはよーございます", "drops": [8] }],
+  "ありがとうございます|arigatou gozaimasu": [{ "reading": "ありがとーございます", "drops": [2] }]
+}
