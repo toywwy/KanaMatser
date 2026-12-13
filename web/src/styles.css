@@ -352,6 +352,7 @@ summary { min-height: 44px; align-content: center; cursor: pointer; font-weight:
 }
 .memorize-mark-button {
   position: absolute;
+  z-index: 1;
   inset-block-start: .68rem;
   inset-inline-start: .68rem;
   width: 44px;
