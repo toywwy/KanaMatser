@@ -1,26 +1,19 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type FormEvent, type PointerEvent } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { vocabularyCategories, vocabularyGroups, type VocabularyCategory } from './data/vocabulary'
-import { saveAttempt, saveVocabularyAttempt } from './history'
+import { saveAttempt, saveVocabularyAttempt, useVocabularyBookmarks } from './history'
 import {
   distinctAudioCards, markMemoryCard, memoryDeck, memoryPool, memoryReading, memorySwipe, memoryTap, memoryTopics,
   parseVocabularyCategories, searchVocabulary, startMemoryRound,
-  type MemorizeSettings, type MemoryItem, type MemoryPrompt, type MemoryTopic,
+  type MemorizeSettings, type MemoryItem, type MemoryPrompt, type MemorySetup, type MemoryTopic,
 } from './memorize'
 import { useSpeech } from './speech'
 import { usePreferences } from './preferences'
 import { PitchAccent } from './PitchAccent'
 import type { Attempt } from './study'
 import { VocabularyCategoryPicker } from './VocabularyCategoryPicker'
-import { vocabularyById, type VocabularyAttempt } from './vocabularyStudy'
-
-interface MemorySetup {
-  topic: MemoryTopic
-  prompt: MemoryPrompt
-  deck: MemoryItem[]
-  autoplay?: boolean
-  vocabularyCategories?: VocabularyCategory[]
-}
+import { VocabularyMarkButton } from './VocabularyMarkButton'
+import { vocabularyById, type VocabularyAttempt, type VocabularyMark } from './vocabularyStudy'
 
 const isKanaTopic = (topic: MemoryTopic) => topic === 'hiragana' || topic === 'katakana'
 type MemoryFeedback = 'known' | 'unknown'
@@ -49,7 +42,7 @@ function CardExample({ item, prompt, shown }: { item: MemoryItem; prompt: Memory
   </aside>
 }
 
-function MemoryCard({ item, topic, prompt, feedback, priorGrade, previous, next, grade, finish, referenceOpen }: {
+function MemoryCard({ item, topic, prompt, feedback, priorGrade, previous, next, grade, finish, referenceOpen, mark }: {
   item: MemoryItem
   topic: MemoryTopic
   prompt: MemoryPrompt
@@ -60,6 +53,7 @@ function MemoryCard({ item, topic, prompt, feedback, priorGrade, previous, next,
   grade: (known: boolean, heard: boolean, shownAt: number, answerWasShown: boolean, pronunciation: Promise<boolean>) => void
   finish: () => void
   referenceOpen: boolean
+  mark: VocabularyMark
 }) {
   const speech = useSpeech()
   const stopSpeech = useEffectEvent(speech.stop)
@@ -139,6 +133,7 @@ function MemoryCard({ item, topic, prompt, feedback, priorGrade, previous, next,
       <div className="memorize-scroll">
         <div className="memorize-content">
           <div className="memorize-gesture" data-feedback={border}>
+            {topic === 'vocabulary' && <VocabularyMarkButton wordId={item.id} mark={mark} disabled={feedback !== null} />}
             <button ref={cardButton} type="button"
               className={`surface flashcard memorize-card ${topic === 'sentences' ? 'memorize-sentence' : ''}`}
               disabled={!canGrade} aria-expanded={shown}
@@ -222,6 +217,7 @@ function MemoryRun({ setup, reset, referenceOpen }: { setup: MemorySetup; reset:
   const [feedback, setFeedback] = useState<MemoryFeedback | null>(null)
   const [shownPosition, setShownPosition] = useState(0)
   const [advanceTo, setAdvanceTo] = useState<number>()
+  const bookmarks = useVocabularyBookmarks(setup.topic === 'vocabulary')
   const attempts = useRef(new Map<string, CardAttempt>())
   const timer = useRef<number | undefined>(undefined)
   const item = round.cards[shownPosition]
@@ -334,6 +330,7 @@ function MemoryRun({ setup, reset, referenceOpen }: { setup: MemorySetup; reset:
       {playing ? <MemoryCard key={`${round.number}:${shownPosition}`} item={item} topic={setup.topic}
         prompt={setup.prompt} feedback={feedback} grade={grade} finish={finish}
         referenceOpen={referenceOpen} priorGrade={round.grades[shownPosition]}
+        mark={bookmarks.find(entry => entry.wordId === item.id)?.mark ?? 'none'}
         previous={shownPosition > 0 ? () => setShownPosition(shownPosition - 1) : undefined}
         next={shownPosition + 1 < round.cards.length || round.position === round.cards.length
           ? () => setShownPosition(shownPosition + 1) : undefined} /> : <div className="surface stack">

@@ -36,6 +36,14 @@ export interface MemoryItem {
   phoneticKey?: string
 }
 
+export interface MemorySetup {
+  topic: MemoryTopic
+  prompt: MemoryPrompt
+  deck: MemoryItem[]
+  autoplay?: boolean
+  vocabularyCategories?: VocabularyCategory[]
+}
+
 const sentences = [
   ['おはようございます。', '오하요오 고자이마스', '좋은 아침입니다.', 'ohayou gozaimasu'],
   ['こんにちは。', '콘니치와', '안녕하세요.', 'konnichiwa'],

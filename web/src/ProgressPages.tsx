@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { kanaById, practiceKana } from './data/extended'
-import { vocabularyCategories, vocabularyGroups } from './data/vocabulary'
+import { vocabularyCategories, vocabularyGroups, type VocabularyCategory } from './data/vocabulary'
 import {
   clearHistory, exportHistory, importHistory, progressKey, skills, skillTitles, todayAttempts, useClock, useHistory,
   type SkillProgress,
@@ -9,7 +9,10 @@ import {
 import { usePreferences } from './preferences'
 import { useJapaneseVoices, useSpeech } from './speech'
 import { isSuccess, type Attempt, type Mode, type Skill } from './study'
-import { vocabularyScores, type VocabularyAttempt, type VocabularyMode } from './vocabularyStudy'
+import { distinctAudioCards, memoryDeck, type MemorySetup } from './memorize'
+import {
+  markedVocabulary, vocabularyMarkLabels, vocabularyScores, type VocabularyAttempt, type VocabularyBookmark, type VocabularyMode,
+} from './vocabularyStudy'
 
 const reviewModes: Record<Skill, Mode> = {
   'glyph-to-reading': 'glyph-quiz',
@@ -105,15 +108,19 @@ const scoreModes: { mode: VocabularyMode; title: string }[] = [
   { mode: 'memorize', title: '암기' }, { mode: 'meaning', title: '뜻 맞히기' }, { mode: 'match', title: '짝 맞추기' },
 ]
 
-function VocabularyStatistics({ attempts }: { attempts: VocabularyAttempt[] }) {
+function VocabularyStatistics({ attempts, marks }: { attempts: VocabularyAttempt[]; marks: VocabularyBookmark[] }) {
   const scores = vocabularyScores(attempts)
   return <section className="surface stack" aria-labelledby="vocabulary-stats-title">
     <h2 id="vocabulary-stats-title">카테고리별 단어장 기록</h2>
     {attempts.length === 0 && <p className="muted">암기에서 응답하거나 단어장 게임을 하면 여기에 기록돼요.</p>}
     <table className="vocabulary-stats" aria-labelledby="vocabulary-stats-title">
       <thead><tr><th scope="col">카테고리</th>{scoreModes.map(({ mode, title }) => <th scope="col" key={mode}>{title}</th>)}</tr></thead>
-      <tbody>{vocabularyGroups.map(category => <tr key={category}>
-        <th scope="row">{vocabularyCategories[category]}</th>
+      <tbody>{vocabularyGroups.map(category => {
+        const count = markedVocabulary(category, marks).length
+        return <tr key={category}>
+        <th scope="row"><Link className="category-stats-link" to={`?category=${category}`}>
+          {vocabularyCategories[category]}{count > 0 && <small>{count}개 표시</small>}
+        </Link></th>
         {scoreModes.map(({ mode }) => {
           const score = scores.get(`${category}:${mode}`)
           return <td key={mode}>{score ? <>
@@ -121,14 +128,63 @@ function VocabularyStatistics({ attempts }: { attempts: VocabularyAttempt[] }) {
             <small>{mode === 'memorize' ? '알아요' : `${score.total}회`}</small>
           </> : '—'}</td>
         })}
-      </tr>)}</tbody>
+        </tr>
+      })}</tbody>
     </table>
+  </section>
+}
+
+function MarkedVocabulary({ category, marks }: { category: VocabularyCategory; marks: VocabularyBookmark[] }) {
+  const [params, setParams] = useSearchParams()
+  const [preferences] = usePreferences()
+  const navigate = useNavigate()
+  const requested = params.get('mark')
+  const filter = requested === 'star' || requested === 'triangle' ? requested : undefined
+  const entries = markedVocabulary(category, marks, filter)
+  useEffect(() => { window.scrollTo(0, 0) }, [category])
+
+  function start() {
+    const words = entries.map(({ word }) => word)
+    const requestedPrompt = preferences.memorizeSetup.prompt
+    const prompt = requestedPrompt === 'audio' && distinctAudioCards(words).length !== words.length ? 'glyph' : requestedPrompt
+    const memorySetup: MemorySetup = {
+      topic: 'vocabulary', prompt, deck: memoryDeck(words, words.length, preferences.shuffleMemorizeCards),
+      vocabularyCategories: [category],
+    }
+    void navigate('/memorize?session=1', { state: { memorySetup } })
+  }
+
+  return <section className="surface stack" aria-labelledby="marked-vocabulary-title">
+    <div className="dialog-heading">
+      <h2 id="marked-vocabulary-title">{vocabularyCategories[category]}</h2>
+      <Link className="action" to="/stats">카테고리 통계</Link>
+    </div>
+    <div className="marked-filters" role="group" aria-label="표시 종류">
+      {(['all', 'star', 'triangle'] as const).map(mark => <button key={mark} type="button" className="action"
+        aria-pressed={(filter ?? 'all') === mark}
+        onClick={() => setParams(mark === 'all' ? { category } : { category, mark }, { replace: true })}>
+        {mark === 'all' ? '전체 표시' : `${vocabularyMarkLabels[mark].symbol} ${vocabularyMarkLabels[mark].text}`}
+      </button>)}
+    </div>
+    {entries.length > 0 ? <>
+      <button className="action primary" type="button" onClick={start}>이 단어만 다시 암기 ({entries.length}개)</button>
+      <ul className="marked-word-list">
+        {entries.map(({ word, mark }) => <li key={word.id}>
+          <span className="word-mark" aria-label={vocabularyMarkLabels[mark].text}>{vocabularyMarkLabels[mark].symbol}</span>
+          <strong lang="ja">{word.glyph}</strong><span>{word.meaning}</span>
+        </li>)}
+      </ul>
+    </> : <p role="status" className="muted">이 조건에 표시한 단어가 없어요.</p>}
   </section>
 }
 
 export function StatsPage() {
   const history = useHistory()
+  const [params] = useSearchParams()
   const [tab, setTab] = useState<'vocabulary' | 'kana'>('vocabulary')
+  const selectedCategory = params.get('category')
+  const category = selectedCategory && Object.hasOwn(vocabularyCategories, selectedCategory)
+    ? selectedCategory as VocabularyCategory : undefined
   const [filter, setFilter] = useState<Skill>('glyph-to-reading')
   const objective = history.attempts.filter(attempt => attempt.source === 'objective')
   const self = history.attempts.filter(attempt => attempt.source === 'self-assessment')
@@ -157,7 +213,8 @@ export function StatsPage() {
           <button type="button" className="action" aria-pressed={tab === 'vocabulary'} onClick={() => setTab('vocabulary')}>단어장</button>
           <button type="button" className="action" aria-pressed={tab === 'kana'} onClick={() => setTab('kana')}>가나</button>
         </div>
-        {tab === 'vocabulary' ? <VocabularyStatistics attempts={history.vocabularyAttempts} /> : <>
+        {tab === 'vocabulary' ? (category ? <MarkedVocabulary category={category} marks={history.vocabularyBookmarks} />
+          : <VocabularyStatistics attempts={history.vocabularyAttempts} marks={history.vocabularyBookmarks} />) : <>
         <dl className="summary-grid">
           <div><dt>학습한 문자</dt><dd>{studied.length}자</dd></div>
           <div><dt>암기 완료</dt><dd>{mastered.length}자</dd></div>

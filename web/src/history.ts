@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { kanaById } from './data/extended'
 import { isSuccess, modes, type Attempt, type Skill } from './study'
-import { vocabularyById, type VocabularyAttempt } from './vocabularyStudy'
+import { vocabularyById, type VocabularyAttempt, type VocabularyBookmark, type VocabularyMark } from './vocabularyStudy'
 
 export interface SkillProgress {
   key: string
@@ -67,13 +67,15 @@ function rebuildProgress(attempts: Attempt[]) {
 }
 
 let connection: Promise<IDBDatabase> | undefined
-const stores = ['attempts', 'progress', 'vocabularyAttempts']
+const stores = ['attempts', 'progress', 'vocabularyAttempts', 'vocabularyBookmarks']
 function database() {
   if (connection) return connection
   connection = new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open('kana-master', 3)
+    const request = indexedDB.open('kana-master', 4)
     let blocked = false
     request.onupgradeneeded = event => {
+      request.result.createObjectStore('vocabularyBookmarks', { keyPath: 'wordId' })
+      if (event.oldVersion >= 3) return
       request.result.createObjectStore('vocabularyAttempts', { keyPath: 'id' })
       if (event.oldVersion >= 2) return
       const transaction = request.transaction!
@@ -125,12 +127,13 @@ function done(transaction: IDBTransaction) {
 async function readHistory() {
   const db = await database()
   const transaction = db.transaction(stores)
-  const [attempts, progress, vocabularyAttempts] = await Promise.all([
+  const [attempts, progress, vocabularyAttempts, vocabularyBookmarks] = await Promise.all([
     result<Attempt[]>(transaction.objectStore('attempts').getAll()),
     result<SkillProgress[]>(transaction.objectStore('progress').getAll()),
     result<VocabularyAttempt[]>(transaction.objectStore('vocabularyAttempts').getAll()),
+    result<VocabularyBookmark[]>(transaction.objectStore('vocabularyBookmarks').getAll()),
   ])
-  return { attempts, progress, vocabularyAttempts }
+  return { attempts, progress, vocabularyAttempts, vocabularyBookmarks }
 }
 
 async function write(update: (transaction: IDBTransaction) => Promise<void>) {
@@ -150,6 +153,41 @@ export async function saveVocabularyAttempt(attempt: VocabularyAttempt) {
   await write(async transaction => {
     await result(transaction.objectStore('vocabularyAttempts').put(attempt))
   })
+}
+
+export async function setVocabularyMark(wordId: string, mark: VocabularyMark) {
+  await write(async transaction => {
+    const marks = transaction.objectStore('vocabularyBookmarks')
+    const previous = await result<VocabularyBookmark | undefined>(marks.get(wordId))
+    const updatedAt = Math.max(Date.now(), (previous?.updatedAt ?? 0) + 1)
+    await result(marks.put({ wordId, mark, updatedAt } satisfies VocabularyBookmark))
+  })
+}
+
+export function useVocabularyBookmarks(enabled: boolean) {
+  const [bookmarks, update] = useState<VocabularyBookmark[]>([])
+  useEffect(() => {
+    if (!enabled) return
+    let active = true
+    const refresh = async () => {
+      try {
+        const db = await database()
+        const saved = await result<VocabularyBookmark[]>(db.transaction('vocabularyBookmarks').objectStore('vocabularyBookmarks').getAll())
+        if (active) update(saved)
+      } catch {
+        // Saving the mark shows a retryable error in the mark picker.
+      }
+    }
+    void refresh()
+    window.addEventListener(changed, refresh)
+    window.addEventListener('focus', refresh)
+    return () => {
+      active = false
+      window.removeEventListener(changed, refresh)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [enabled])
+  return bookmarks
 }
 
 export async function saveAttempt(attempt: Attempt, { replace = false } = {}) {
@@ -204,22 +242,37 @@ function validVocabularyAttempt(value: unknown): value is VocabularyAttempt {
     && Number.isSafeInteger(item.answeredAt) && item.answeredAt! >= 0 && item.answeredAt! <= 8_640_000_000_000_000
 }
 
+function validVocabularyBookmark(value: unknown): value is VocabularyBookmark {
+  if (typeof value !== 'object' || value === null) return false
+  const item = value as Partial<VocabularyBookmark>
+  return typeof item.wordId === 'string' && vocabularyById.has(item.wordId)
+    && (item.mark === 'none' || item.mark === 'star' || item.mark === 'triangle')
+    && Number.isSafeInteger(item.updatedAt) && item.updatedAt! >= 0 && item.updatedAt! <= 8_640_000_000_000_000
+}
+
 function readBackup(text: string) {
-  let data: { version?: unknown; attempts?: unknown; vocabularyAttempts?: unknown }
+  let data: { version?: unknown; attempts?: unknown; vocabularyAttempts?: unknown; vocabularyBookmarks?: unknown }
   try { data = JSON.parse(text) } catch { throw Error('JSON 백업 파일을 읽을 수 없어요.') }
   if (!data || data.version !== 1 || !Array.isArray(data.attempts) || !data.attempts.every(validAttempt)
     || (data.vocabularyAttempts !== undefined
-      && (!Array.isArray(data.vocabularyAttempts) || !data.vocabularyAttempts.every(validVocabularyAttempt)))) {
+      && (!Array.isArray(data.vocabularyAttempts) || !data.vocabularyAttempts.every(validVocabularyAttempt)))
+    || (data.vocabularyBookmarks !== undefined
+      && (!Array.isArray(data.vocabularyBookmarks) || !data.vocabularyBookmarks.every(validVocabularyBookmark)))) {
     throw Error('지원하지 않거나 손상된 학습 기록 파일이에요.')
   }
-  return { attempts: data.attempts as Attempt[], vocabularyAttempts: (data.vocabularyAttempts ?? []) as VocabularyAttempt[] }
+  return {
+    attempts: data.attempts as Attempt[],
+    vocabularyAttempts: (data.vocabularyAttempts ?? []) as VocabularyAttempt[],
+    vocabularyBookmarks: (data.vocabularyBookmarks ?? []) as VocabularyBookmark[],
+  }
 }
 
 export const parseBackup = (text: string) => readBackup(text).attempts
 
 export async function exportHistory() {
-  const { attempts, vocabularyAttempts } = await readHistory()
-  return JSON.stringify({ version: 1, attempts, ...(vocabularyAttempts.length ? { vocabularyAttempts } : {}) }, null, 2)
+  const { attempts, vocabularyAttempts, vocabularyBookmarks } = await readHistory()
+  return JSON.stringify({ version: 1, attempts, ...(vocabularyAttempts.length ? { vocabularyAttempts } : {}),
+    ...(vocabularyBookmarks.length ? { vocabularyBookmarks } : {}) }, null, 2)
 }
 
 export async function importHistory(text: string) {
@@ -248,6 +301,16 @@ export async function importHistory(text: string) {
         added++
       }
     }
+    if (imported.vocabularyBookmarks.length) {
+      const marks = transaction.objectStore('vocabularyBookmarks')
+      const saved = new Map((await result<VocabularyBookmark[]>(marks.getAll())).map(mark => [mark.wordId, mark]))
+      for (const mark of imported.vocabularyBookmarks) {
+        if ((saved.get(mark.wordId)?.updatedAt ?? -1) >= mark.updatedAt) continue
+        marks.put(mark)
+        saved.set(mark.wordId, mark)
+        added++
+      }
+    }
   })
   return added
 }
@@ -257,12 +320,13 @@ export async function clearHistory() {
     result(transaction.objectStore('attempts').clear()),
     result(transaction.objectStore('progress').clear()),
     result(transaction.objectStore('vocabularyAttempts').clear()),
+    result(transaction.objectStore('vocabularyBookmarks').clear()),
   ]).then(() => {}))
 }
 
 export function useHistory() {
   const [history, update] = useState<Awaited<ReturnType<typeof readHistory>> & { loading: boolean; error: string }>({
-    attempts: [], progress: [], vocabularyAttempts: [], loading: true, error: '',
+    attempts: [], progress: [], vocabularyAttempts: [], vocabularyBookmarks: [], loading: true, error: '',
   })
   useEffect(() => {
     let active = true

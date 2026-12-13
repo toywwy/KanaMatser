@@ -328,7 +328,7 @@ summary { min-height: 44px; align-content: center; cursor: pointer; font-weight:
 .memorize-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: .2rem; margin: -.2rem; }
 .memorize-content { display: flex; flex-direction: column; gap: .65rem; min-height: 100%; }
 .memorize-gesture { position: relative; display: flex; flex: 1; min-height: min(10.5rem, 35dvh); padding: .2rem; margin: -.2rem; }
-.memorize-gesture:has(.memorize-audio-button) .memorize-card { padding-top: 3.1rem; }
+.memorize-gesture:has(.memorize-audio-button, .memorize-mark-button) .memorize-card { padding-top: 3.1rem; }
 .memorize-gesture[data-feedback="known"] { --feedback-color: var(--sage); --feedback-surface: var(--sage-light); }
 .memorize-gesture[data-feedback="unknown"] { --feedback-color: var(--error); --feedback-surface: var(--error-bg); }
 .memorize-gesture[data-feedback] .memorize-card {
@@ -346,6 +346,47 @@ summary { min-height: 44px; align-content: center; cursor: pointer; font-weight:
   font-weight: 750;
   pointer-events: none;
 }
+.memorize-gesture:has(.memorize-mark-button) .memorize-feedback:not(:empty) {
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+}
+.memorize-mark-button {
+  position: absolute;
+  inset-block-start: .68rem;
+  inset-inline-start: .68rem;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 1.25rem;
+}
+.memorize-mark-button[data-mark]:not([data-mark="none"]) {
+  color: var(--sage);
+  background: var(--sage-light);
+}
+.mark-menu {
+  inset: auto 0 0;
+  margin: 0 auto;
+  width: min(100%, 34rem);
+  border-radius: 1rem 1rem 0 0;
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+}
+.mark-options, .marked-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
+.mark-options { margin-top: .75rem; }
+.mark-options .action { flex-direction: column; padding-inline: .25rem; }
+.mark-options .action span { font-size: 1.3rem; }
+.marked-filters .action { padding-inline: .25rem; }
+.category-stats-link { display: grid; align-content: center; min-height: 44px; color: var(--sage); text-decoration: underline; }
+.marked-word-list { margin: 0; padding: 0; list-style: none; }
+.marked-word-list li {
+  display: grid;
+  grid-template-columns: 1.2rem minmax(0, 1fr) minmax(0, 1fr);
+  gap: .45rem;
+  padding: .6rem .1rem;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.word-mark { color: var(--sage); }
 .memorize-audio-button {
   position: absolute;
   inset-block-start: .68rem;

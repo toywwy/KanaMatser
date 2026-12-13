@@ -1,8 +1,11 @@
 import 'fake-indexeddb/auto'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { advance, clearHistory, exportHistory, importHistory, parseBackup, progressKey, saveAttempt, saveVocabularyAttempt, todayAttempts } from './history'
+import {
+  advance, clearHistory, exportHistory, importHistory, parseBackup, progressKey, saveAttempt, saveVocabularyAttempt,
+  setVocabularyMark, todayAttempts,
+} from './history'
 import type { Attempt } from './study'
-import { vocabularyScores, type VocabularyAttempt } from './vocabularyStudy'
+import { markedVocabulary, vocabularyScores, type VocabularyAttempt, type VocabularyBookmark } from './vocabularyStudy'
 
 const day = 86_400_000
 const time = new Date(2026, 11, 9, 11).getTime()
@@ -135,6 +138,24 @@ describe('학습 기록 저장 및 복원', () => {
     expect(await importHistory(backup)).toBe(4)
     expect(await importHistory(backup)).toBe(0)
     expect(await exportHistory()).toBe(backup)
+  })
+
+  it('단어 표시를 종류와 카테고리로 찾고 오래된 백업이 제거한 표시를 되살리지 않는다', async () => {
+    await setVocabularyMark('vocab-school-1', 'star')
+    await setVocabularyMark('vocab-school-2', 'triangle')
+    await setVocabularyMark('vocab-food-1', 'triangle')
+    const backup = await exportHistory()
+    const marks = JSON.parse(backup).vocabularyBookmarks as VocabularyBookmark[]
+    expect(markedVocabulary('school', marks).map(({ word }) => word.glyph)).toEqual(['学校', '教室'])
+    expect(markedVocabulary('school', marks, 'star').map(({ word }) => word.glyph)).toEqual(['学校'])
+    expect(markedVocabulary('school', marks, 'triangle').map(({ word }) => word.glyph)).toEqual(['教室'])
+    await setVocabularyMark('vocab-school-1', 'none')
+    expect(await importHistory(backup)).toBe(0)
+    const latest = JSON.parse(await exportHistory()).vocabularyBookmarks as VocabularyBookmark[]
+    expect(markedVocabulary('school', latest, 'star')).toEqual([])
+    await clearHistory()
+    expect(JSON.parse(await exportHistory()).vocabularyBookmarks).toBeUndefined()
+    expect(await importHistory(backup)).toBe(3)
   })
 
   it('형식 또는 값이 손상된 백업을 적용하기 전에 거부한다', async () => {
