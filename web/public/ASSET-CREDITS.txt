@@ -1,3 +1,8 @@
+기초 일본어 단어장 216개의 예문, 후리가나와 한국어 번역
+Source: ことばノート · 황선아 일본어
+https://kotoba-suna-notebook.notablehobby7.chatgpt.site/#study/greetings
+Used with permission.
+
 Stroke path data: © Ulrich Apel and the KanjiVG contributors.
 Source revision: https://github.com/KanjiVG/kanjivg/tree/9b39713b8901dbd8ac7fc69d27935168e3e44553
 License: Creative Commons Attribution-ShareAlike 3.0

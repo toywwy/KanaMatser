@@ -45,8 +45,8 @@ describe('암기 카드', () => {
     expect(new Set(audio.map(item => item.romaji)).size).toBe(audio.length)
     expect(audio.length).toBeLessThanOrEqual(full.length)
     expect(memoryPool('vocabulary', 'glyph', false, 'school')[0].example).toEqual({
-      japanese: '{学校|がっこう}にいってきます。',
-      korean: '학교에 다녀오겠습니다.',
+      japanese: '{毎日|まいにち}、{学校|がっこう}に{行|い}きます。',
+      korean: '매일 학교에 가요.',
     })
     const meaning = memoryPool('vocabulary', 'meaning', false, 'school')
     expect(meaning).toEqual(memoryPool('vocabulary', 'glyph', false, 'school'))
