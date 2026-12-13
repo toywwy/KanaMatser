@@ -1,10 +1,25 @@
 import { describe, expect, it } from 'vitest'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { vocabulary } from './data/vocabulary'
 import { words } from './data/extended'
 import { memoryPool } from './memorize'
 import { pitchAccentFor, pitchContour, pitchMoras } from './pitchModel'
+import { PitchAccent } from './PitchAccent'
 
 describe('일본어 높낮이', () => {
+  it('모든 기본 단어장 항목에 히라가나 읽기가 있고 높낮이가 없는 한자 카드도 읽기를 표시한다', () => {
+    expect(vocabulary).toHaveLength(216)
+    for (const word of vocabulary) {
+      expect(word.kana).toMatch(/^[\p{Script=Hiragana}ー]+$/u)
+    }
+    for (const glyph of ['男の人', '女の人', 'また明日']) {
+      const word = vocabulary.find(item => item.glyph === glyph)!
+      const rendered = renderToStaticMarkup(createElement(PitchAccent, { glyph, romaji: word.romaji, reading: word.kana }))
+      expect(rendered).toContain(`lang="ja">${word.kana}</span>`)
+      expect(rendered).not.toContain('data-tone')
+    }
+  })
   it('요음은 앞 글자와 함께, 촉음과 장음 부호는 한 박씩 표시한다', () => {
     expect(pitchMoras('がっこう')).toEqual(['が', 'っ', 'こ', 'う'])
     expect(pitchMoras('きょう')).toEqual(['きょ', 'う'])

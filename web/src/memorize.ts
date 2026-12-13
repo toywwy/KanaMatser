@@ -31,6 +31,7 @@ export interface MemoryItem {
   korean: string
   romaji: string
   meaning?: string
+  kana?: string
   example: StudyExample
   kanaId?: string
   phoneticKey?: string

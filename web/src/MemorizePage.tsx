@@ -161,7 +161,7 @@ function MemoryCard({ item, topic, prompt, feedback, priorGrade, previous, next,
               }}>
               <span className={`memorize-face${shown ? ' memorize-answer' : ''}`} aria-live="polite">
                 <strong lang={displayJapanese ? 'ja' : 'ko'}>{cardText}</strong>
-                {shown && !item.kanaId && <PitchAccent glyph={item.glyph} romaji={item.romaji} />}
+                {shown && !item.kanaId && <PitchAccent glyph={item.glyph} romaji={item.romaji} reading={item.kana} />}
                 <span className="exercise-answer">{shown ? memoryReading(item) : ready ? '가운데를 눌러 정답 보기' : '오른쪽 위 버튼으로 발음 듣기'}</span>
                 {shown && item.meaning && <span>{item.meaning}</span>}
               </span>
@@ -388,7 +388,7 @@ function AutoplayCard({ item, prompt, topic, alwaysShow }: {
           {showJapanese ? item.glyph : prompt === 'meaning' ? item.meaning : '발음을 들어 보세요'}
         </strong>
         {shown ? <>
-          {!item.kanaId && <PitchAccent glyph={item.glyph} romaji={item.romaji} />}
+          {!item.kanaId && <PitchAccent glyph={item.glyph} romaji={item.romaji} reading={item.kana} />}
           <span className="exercise-answer">{memoryReading(item)}</span>
           {item.meaning && <span>{item.meaning}</span>}
         </> : <span className="exercise-answer">눌러서 정답 보기</span>}

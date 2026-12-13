@@ -4,13 +4,20 @@ function labelFor(drop: number) {
   return drop === 0 ? '내림 없음' : `${drop}박 뒤 내림`
 }
 
-export function PitchAccent({ glyph, romaji }: { glyph: string; romaji: string }) {
+export function PitchAccent({ glyph, romaji, reading }: { glyph: string; romaji: string; reading?: string }) {
   const groups = pitchAccentFor(glyph, romaji)
-  if (!groups) return <span className="pitch-caption">확인된 높낮이 자료 없음</span>
+  const chartReading = groups?.map(group => group.reading).join('')
+  const kana = reading && reading !== glyph && reading !== chartReading
+    ? <span className="pitch-reading" lang="ja">{reading}</span>
+    : null
+  if (!groups) return <span className="pitch-accent">
+    {kana}<span className="pitch-caption">확인된 높낮이 자료 없음</span>
+  </span>
   const firstDrops = groups.map(group => group.drops[0])
   const alternativeDrops = groups.length === 1 ? groups[0].drops.slice(1) : []
   return (
     <span className="pitch-accent">
+      {kana}
       <span className="pitch-caption">도쿄식 높낮이 · {firstDrops.map(labelFor).join(' / ')}</span>
       <span className="pitch-groups">
         {groups.map(({ reading, drops }, groupIndex) => {
