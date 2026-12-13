@@ -11,6 +11,7 @@ interface Preferences {
   showMemorizeAnswers: boolean
   shuffleMemorizeCards: boolean
   showAutoplayAnswers: boolean
+  readVocabularyMeaning: boolean
   autoplayDelaySeconds: number
   memorizeSetup: MemorizeSettings
 }
@@ -18,7 +19,7 @@ interface Preferences {
 const defaults: Preferences = {
   theme: 'light', reading: 'korean', font: 'print', rate: 0.85, voice: '', goal: 20,
   showMemorizeAnswers: false, shuffleMemorizeCards: true,
-  showAutoplayAnswers: true, autoplayDelaySeconds: 2,
+  showAutoplayAnswers: true, readVocabularyMeaning: true, autoplayDelaySeconds: 2,
   memorizeSetup: { topic: 'hiragana', prompt: 'glyph', extended: false, category: 'all', count: '10' },
 }
 const key = 'kana-master-preferences'

@@ -412,6 +412,7 @@ summary { min-height: 44px; align-content: center; cursor: pointer; font-weight:
 }
 .memorize-card strong { font-size: clamp(1.5rem, 6vw, 2rem); line-height: 1.35; }
 .memorize-autoplay-card { flex: 1; min-height: min(10.5rem, 35dvh); touch-action: auto; }
+.memorize-autoplay-card:disabled { cursor: default; }
 .memorize-card strong[lang="ja"] { font-size: clamp(2.5rem, 12vw, 4rem); font-weight: 500; }
 .memorize-sentence strong[lang="ja"] { font-size: clamp(1.6rem, 6.5vw, 2.55rem); }
 .memorize-card .exercise-answer { font-size: 1rem; }
@@ -443,7 +444,32 @@ summary { min-height: 44px; align-content: center; cursor: pointer; font-weight:
   bottom: .18rem;
   border-inline-end: 2px solid var(--pitch-ink);
 }
-.memorize-topic, .memorize-category { grid-column: 1 / -1; }
+.memorize-topic, .vocabulary-picker, .vocabulary-list-filters > label { grid-column: 1 / -1; }
+.vocabulary-picker {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+}
+.vocabulary-picker summary {
+  padding: .65rem;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: .9rem;
+}
+.vocabulary-picker summary strong { margin-inline-start: .45rem; color: var(--sage); }
+.vocabulary-picker-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .35rem;
+  padding: 0 .65rem .65rem;
+}
+.vocabulary-picker-options .action { grid-column: 1 / -1; }
+.vocabulary-picker-options label:not(.action) {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.vocabulary-picker-options input { accent-color: var(--sage); }
 .memorize-example { display: grid; gap: .4rem; overflow-wrap: anywhere; }
 .memorize-example h2 { color: var(--sage); font-size: .82rem; }
 .memorize-example p[lang="ja"] { font-size: 1.1rem; line-height: 1.85; }

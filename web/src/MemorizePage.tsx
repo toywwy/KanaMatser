@@ -4,7 +4,7 @@ import { vocabularyCategories, type VocabularyCategory } from './data/vocabulary
 import { saveAttempt } from './history'
 import {
   distinctAudioCards, markMemoryCard, memoryDeck, memoryPool, memoryReading, memorySwipe, memoryTap, memoryTopics,
-  searchVocabulary, startMemoryRound,
+  parseVocabularyCategories, searchVocabulary, startMemoryRound,
   type MemorizeSettings, type MemoryItem, type MemoryPrompt, type MemoryTopic,
 } from './memorize'
 import { useSpeech } from './speech'
@@ -346,21 +346,57 @@ function MemoryRun({ setup, reset, referenceOpen }: { setup: MemorySetup; reset:
 
 const autoplayDelays = [1, 2, 3, 5, 10]
 
+function AutoplayCard({ item, prompt, topic, alwaysShow }: {
+  item: MemoryItem
+  prompt: MemoryPrompt
+  topic: MemoryTopic
+  alwaysShow: boolean
+}) {
+  const [revealed, setRevealed] = useState(false)
+  const timer = useRef<number | undefined>(undefined)
+  const shown = alwaysShow || revealed
+  const showJapanese = shown || prompt === 'glyph'
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+
+  function reveal() {
+    setRevealed(true)
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => setRevealed(false), 2000)
+  }
+
+  return <div className="memorize-content">
+    <button type="button" disabled={alwaysShow} aria-expanded={shown} onClick={reveal}
+      className={`surface flashcard memorize-card memorize-autoplay-card ${topic === 'sentences' ? 'memorize-sentence' : ''}`}>
+      <span className="memorize-face">
+        <strong lang={showJapanese ? 'ja' : 'ko'}>
+          {showJapanese ? item.glyph : prompt === 'meaning' ? item.meaning : '발음을 들어 보세요'}
+        </strong>
+        {shown ? <>
+          {!item.kanaId && <PitchAccent glyph={item.glyph} romaji={item.romaji} />}
+          <span className="exercise-answer">{memoryReading(item)}</span>
+          {item.meaning && <span>{item.meaning}</span>}
+        </> : <span className="exercise-answer">눌러서 정답 보기</span>}
+      </span>
+    </button>
+    <CardExample item={item} prompt={prompt} shown={shown} />
+  </div>
+}
+
 function MemoryAutoplay({ setup, reset, referenceOpen }: { setup: MemorySetup; reset: () => void; referenceOpen: boolean }) {
   const [preferences, updatePreferences] = usePreferences()
   const [index, setIndex] = useState(0)
   const [phase, setPhase] = useState<'speaking' | 'waiting' | 'paused' | 'complete'>('speaking')
   const speech = useSpeech()
-  const { autoplayDelaySeconds, showAutoplayAnswers } = preferences
+  const { autoplayDelaySeconds, showAutoplayAnswers, readVocabularyMeaning } = preferences
   const item = setup.deck[index]
   const last = index === setup.deck.length - 1
   const play = useEffectEvent(speech.play)
   const stopSpeech = useEffectEvent(speech.stop)
   const playAnswer = useEffectEvent(async (meaning?: string) => {
-    if (showAutoplayAnswers && meaning) await speech.play(meaning, 'ko-KR')
+    const readMeaning = setup.topic === 'vocabulary' ? readVocabularyMeaning : showAutoplayAnswers
+    if (readMeaning && meaning) await speech.play(meaning, 'ko-KR')
   })
   const playing = phase === 'speaking' || phase === 'waiting'
-  const showJapanese = showAutoplayAnswers || setup.prompt === 'glyph'
 
   useEffect(() => {
     if (referenceOpen || phase !== 'speaking') return
@@ -410,21 +446,7 @@ function MemoryAutoplay({ setup, reset, referenceOpen }: { setup: MemorySetup; r
     </header>
     <div className="memorize-play">
       <div className="memorize-scroll">
-        <div className="memorize-content" key={item.id}>
-          <div className={`surface flashcard memorize-card memorize-autoplay-card ${setup.topic === 'sentences' ? 'memorize-sentence' : ''}`}>
-            <div className="memorize-face">
-              <strong lang={showJapanese ? 'ja' : 'ko'}>
-                {showJapanese ? item.glyph : setup.prompt === 'meaning' ? item.meaning : '발음을 들어 보세요'}
-              </strong>
-              {showAutoplayAnswers && <>
-                {!item.kanaId && <PitchAccent glyph={item.glyph} romaji={item.romaji} />}
-                <span className="exercise-answer">{memoryReading(item)}</span>
-                {item.meaning && <span>{item.meaning}</span>}
-              </>}
-            </div>
-          </div>
-          <CardExample item={item} prompt={setup.prompt} shown={showAutoplayAnswers} />
-        </div>
+        <AutoplayCard key={item.id} item={item} prompt={setup.prompt} topic={setup.topic} alwaysShow={showAutoplayAnswers} />
       </div>
       {speech.error && <p role="alert">{speech.error}</p>}
       <div className="memorize-controls" role="group" aria-label="자동 재생 조작">
@@ -448,9 +470,28 @@ function MemoryAutoplay({ setup, reset, referenceOpen }: { setup: MemorySetup; r
   </section>
 }
 
-const vocabularyGroups = Object.entries(vocabularyCategories)
-const vocabularyCategory = (value: string | null): VocabularyCategory | 'all' =>
-  value && Object.hasOwn(vocabularyCategories, value) ? value as VocabularyCategory : 'all'
+const vocabularyGroups = Object.keys(vocabularyCategories) as VocabularyCategory[]
+
+function VocabularyCategoryPicker({ categories, update }: {
+  categories: readonly VocabularyCategory[]
+  update: (categories: VocabularyCategory[]) => void
+}) {
+  const summary = categories.length === 0 ? '전체'
+    : categories.length === 1 ? vocabularyCategories[categories[0]] : `${categories.length}개 선택`
+  return <details className="vocabulary-picker">
+    <summary>단어장 카테고리 <strong>{summary}</strong></summary>
+    <div className="vocabulary-picker-options" role="group" aria-label="단어장 카테고리 선택">
+      <button type="button" className="action" aria-pressed={!categories.length} onClick={() => update([])}>
+        전체 카테고리
+      </button>
+      {vocabularyGroups.map(key => <label key={key}>
+        <input type="checkbox" checked={categories.includes(key)} onChange={event => update(event.target.checked
+          ? [...categories, key] : categories.filter(category => category !== key))} />
+        {vocabularyCategories[key]}
+      </label>)}
+    </div>
+  </details>
+}
 
 function VocabularyList({ prompt, start, close }: {
   prompt: MemoryPrompt
@@ -459,12 +500,13 @@ function VocabularyList({ prompt, start, close }: {
 }) {
   const location = useLocation()
   const [params, setParams] = useSearchParams()
-  const category = vocabularyCategory(params.get('category'))
+  const category = params.get('category')
   const query = params.get('q') ?? ''
   const [expanded, setExpanded] = useState<string>()
   const [spoken, setSpoken] = useState<string>()
   const speech = useSpeech()
-  const items = useMemo(() => searchVocabulary(category, query), [category, query])
+  const categories = useMemo(() => parseVocabularyCategories(category), [category])
+  const items = useMemo(() => searchVocabulary(categories, query), [categories, query])
   const deck = prompt === 'audio' ? distinctAudioCards(items) : items
 
   useEffect(() => { window.scrollTo(0, 0) }, [])
@@ -482,12 +524,9 @@ function VocabularyList({ prompt, start, close }: {
       <button className="action" type="button" onClick={close}>← 암기 설정</button>
     </header>
     <div className="surface stack">
-      <div className="form-grid">
-        <label>단어장 카테고리<select value={category}
-          onChange={event => changeFilter('category', event.target.value)}>
-          <option value="all">전체 카테고리</option>
-          {vocabularyGroups.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select></label>
+      <div className="form-grid vocabulary-list-filters">
+        <VocabularyCategoryPicker categories={categories}
+          update={selected => changeFilter('category', selected.join(','))} />
         <label>단어 검색<input type="search" className="answer-input" value={query}
           placeholder="학교, がっこう, gakkou" onChange={event => changeFilter('q', event.target.value)} /></label>
       </div>
@@ -500,11 +539,11 @@ function VocabularyList({ prompt, start, close }: {
       {speech.error && <p role="alert">{speech.error}</p>}
     </div>
     <div className="stack vocabulary-list">
-      {vocabularyGroups.map(([key, name]) => {
+      {vocabularyGroups.map(key => {
         const group = items.filter(item => item.category === key)
         if (!group.length) return null
         return <section key={key} className="surface vocabulary-group" aria-labelledby={`vocabulary-${key}`}>
-          <h2 id={`vocabulary-${key}`}>{name}</h2>
+          <h2 id={`vocabulary-${key}`}>{vocabularyCategories[key]}</h2>
           <ul>
             {group.map(item => {
               const open = expanded === item.id
@@ -545,6 +584,7 @@ export function MemorizePage({ referenceOpen = false }: { referenceOpen?: boolea
   const setup = state?.memorySetup
   const showingList = new URLSearchParams(location.search).get('view') === 'vocabulary'
   const { topic, prompt, extended, category, count, vocabularyCount } = preferences.memorizeSetup
+  const categories = parseVocabularyCategories(category)
   const isVocabulary = topic === 'vocabulary'
   const pool = useMemo(() => memoryPool(topic, prompt, extended, category), [topic, prompt, extended, category])
   const currentCount = isVocabulary ? vocabularyCount ?? String(pool.length) : count
@@ -593,13 +633,8 @@ export function MemorizePage({ referenceOpen = false }: { referenceOpen?: boolea
           }}>
             {Object.entries(memoryTopics).map(([key, title]) => <option value={key} key={key}>{title}</option>)}
           </select></label>
-          {isVocabulary && <label className="memorize-category">단어장 카테고리
-            <select value={category} onChange={event =>
-              updateSetup({ category: vocabularyCategory(event.target.value), vocabularyCount: undefined })}>
-              <option value="all">전체 카테고리</option>
-              {Object.entries(vocabularyCategories).map(([key, name]) => <option value={key} key={key}>{name}</option>)}
-            </select>
-          </label>}
+          {isVocabulary && <VocabularyCategoryPicker categories={categories}
+            update={selected => updateSetup({ category: selected, vocabularyCount: undefined })} />}
           <label>카드 앞면<select value={prompt} onChange={event => updateSetup({ prompt: event.target.value as MemoryPrompt })}>
             <option value="glyph">글자 보기</option>
             <option value="audio">소리 듣기</option>
@@ -624,12 +659,18 @@ export function MemorizePage({ referenceOpen = false }: { referenceOpen?: boolea
           스와이프는 위·아래가 ‘몰라요’, 좌·우가 ‘알아요’예요.
           응답하면 정답과 발음을 확인한 뒤 다음 카드로 넘어가요.
         </p>
+        {isVocabulary && <button type="button" className="action memorize-toggle" role="switch"
+          aria-checked={preferences.readVocabularyMeaning}
+          onClick={() => updatePreferences({ readVocabularyMeaning: !preferences.readVocabularyMeaning })}>
+          한국어 뜻 읽기 <span className="memorize-toggle-track" aria-hidden="true" />
+        </button>}
         <div className="form-grid">
           <button type="submit" className="action primary" disabled={!canStart}>암기 시작</button>
           <button type="button" className="action" disabled={!canStart} onClick={() => start(true)}>자동 재생 시작</button>
         </div>
         {isVocabulary && <button type="button" className="action" onClick={() => {
-          void navigate(`?view=vocabulary&category=${category}`, { state: { fromSetup: true } })
+          const params = new URLSearchParams({ view: 'vocabulary', category: categories.join(',') })
+          void navigate(`?${params}`, { state: { fromSetup: true } })
         }}>목록 보기</button>}
       </form>
     </section>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { vocabulary, vocabularyCategories, type VocabularyCategory } from './data/vocabulary'
-import { distinctAudioCards, markMemoryCard, memoryDeck, memoryPool, memoryReading, memorySwipe, memoryTap, searchVocabulary, startMemoryRound } from './memorize'
+import { distinctAudioCards, markMemoryCard, memoryDeck, memoryPool, memoryReading, memorySwipe, memoryTap, parseVocabularyCategories, searchVocabulary, startMemoryRound } from './memorize'
 
 describe('암기 카드', () => {
   it('기본 가나를 중복 없이 요청한 수만큼 뽑고 음성의 동음 표기를 피한다', () => {
@@ -73,6 +73,17 @@ describe('암기 카드', () => {
     expect(distinctAudioCards(filtered).map(item => item.glyph)).toContain('買う')
     const allAudio = distinctAudioCards(searchVocabulary('all', ''))
     expect(allAudio).toEqual(memoryPool('vocabulary', 'audio', false))
+  })
+
+  it('선택한 카테고리를 합치고 기존 단일 카테고리와 전체 설정을 읽는다', () => {
+    const categories = parseVocabularyCategories('school,food,food,invalid')
+    expect(categories).toEqual(['school', 'food'])
+    expect(parseVocabularyCategories('school')).toEqual(['school'])
+    expect(parseVocabularyCategories('all')).toEqual([])
+    expect(memoryPool('vocabulary', 'glyph', false, categories)).toHaveLength(36)
+    expect(searchVocabulary(categories, '')).toHaveLength(36)
+    expect(searchVocabulary(categories, 'gakkou')).toEqual(searchVocabulary('school', 'gakkou'))
+    expect(memoryPool('vocabulary', 'glyph', false, [])).toHaveLength(216)
   })
 
   it('첫 라운드에서 몰랐던 카드만 반복하고 완료된 카드에는 응답을 더하지 않는다', () => {

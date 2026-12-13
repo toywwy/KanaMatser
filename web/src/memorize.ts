@@ -1,6 +1,6 @@
 import { practiceKana, words } from './data/extended'
 import { exampleForKana, sentenceExamples, wordExamples } from './data/memorizeExamples'
-import { vocabulary, type StudyExample, type VocabularyCategory } from './data/vocabulary'
+import { vocabulary, vocabularyCategories, type StudyExample, type VocabularyCategory } from './data/vocabulary'
 import { pitchAccentFor } from './pitchModel'
 import { shuffle } from './study'
 
@@ -14,12 +14,13 @@ export const memoryTopics = {
 
 export type MemoryTopic = keyof typeof memoryTopics
 export type MemoryPrompt = 'glyph' | 'audio' | 'meaning'
+type VocabularySelection = VocabularyCategory | 'all' | readonly VocabularyCategory[]
 
 export interface MemorizeSettings {
   topic: MemoryTopic
   prompt: MemoryPrompt
   extended: boolean
-  category: VocabularyCategory | 'all'
+  category: VocabularySelection
   count: string
   vocabularyCount?: string
 }
@@ -64,10 +65,19 @@ function searchKey(text: string) {
     char => String.fromCodePoint(char.codePointAt(0)! - 0x60)).replace(/\s+/gu, '')
 }
 
-export function searchVocabulary(category: VocabularyCategory | 'all', query: string) {
+export function parseVocabularyCategories(value: string | readonly string[] | null) {
+  const keys = typeof value === 'string' ? value.split(',') : value ?? []
+  return [...new Set(keys.filter((key): key is VocabularyCategory => Object.hasOwn(vocabularyCategories, key)))]
+}
+
+function vocabularyFor(selection: VocabularySelection) {
+  const categories = parseVocabularyCategories(selection)
+  return categories.length ? vocabulary.filter(item => categories.includes(item.category)) : vocabulary
+}
+
+export function searchVocabulary(category: VocabularySelection, query: string) {
   const key = searchKey(query)
-  return vocabulary.filter(item => {
-    if (category !== 'all' && item.category !== category) return false
+  return vocabularyFor(category).filter(item => {
     if (!key) return true
     const kanaReading = pitchAccentFor(item.glyph, item.romaji)?.map(group => group.reading).join('') ?? ''
     return [item.glyph, item.korean, item.romaji, item.meaning, kanaReading]
@@ -76,10 +86,10 @@ export function searchVocabulary(category: VocabularyCategory | 'all', query: st
 }
 
 export function memoryPool(
-  topic: MemoryTopic, prompt: MemoryPrompt, includeExtended: boolean, category: VocabularyCategory | 'all' = 'all',
+  topic: MemoryTopic, prompt: MemoryPrompt, includeExtended: boolean, category: VocabularySelection = 'all',
 ): MemoryItem[] {
   if (topic === 'vocabulary') {
-    const items = category === 'all' ? vocabulary : vocabulary.filter(item => item.category === category)
+    const items = vocabularyFor(category)
     return prompt === 'audio' ? distinctAudioCards(items) : items
   }
   if (topic === 'words' || topic === 'sentences') {
