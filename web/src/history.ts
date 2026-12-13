@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { kanaById } from './data/extended'
 import { isSuccess, modes, type Attempt, type Skill } from './study'
+import { vocabularyById, type VocabularyAttempt } from './vocabularyStudy'
 
 export interface SkillProgress {
   key: string
@@ -66,12 +67,15 @@ function rebuildProgress(attempts: Attempt[]) {
 }
 
 let connection: Promise<IDBDatabase> | undefined
+const stores = ['attempts', 'progress', 'vocabularyAttempts']
 function database() {
   if (connection) return connection
   connection = new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open('kana-master', 2)
+    const request = indexedDB.open('kana-master', 3)
     let blocked = false
     request.onupgradeneeded = event => {
+      request.result.createObjectStore('vocabularyAttempts', { keyPath: 'id' })
+      if (event.oldVersion >= 2) return
       const transaction = request.transaction!
       const attempts = event.oldVersion === 0
         ? request.result.createObjectStore('attempts', { keyPath: 'id' })
@@ -93,7 +97,6 @@ function database() {
       blocked = true
       reject(Error('다른 탭의 Kana Master를 닫고 다시 시도해 주세요.'))
     }
-    request.onblocked = () => reject(Error('다른 탭의 Kana Master를 닫고 다시 시도해 주세요.'))
     request.onerror = () => reject(request.error)
     request.onsuccess = () => {
       const db = request.result
@@ -121,17 +124,18 @@ function done(transaction: IDBTransaction) {
 
 async function readHistory() {
   const db = await database()
-  const transaction = db.transaction(['attempts', 'progress'])
-  const [attempts, progress] = await Promise.all([
+  const transaction = db.transaction(stores)
+  const [attempts, progress, vocabularyAttempts] = await Promise.all([
     result<Attempt[]>(transaction.objectStore('attempts').getAll()),
     result<SkillProgress[]>(transaction.objectStore('progress').getAll()),
+    result<VocabularyAttempt[]>(transaction.objectStore('vocabularyAttempts').getAll()),
   ])
-  return { attempts, progress }
+  return { attempts, progress, vocabularyAttempts }
 }
 
 async function write(update: (transaction: IDBTransaction) => Promise<void>) {
   const db = await database()
-  const transaction = db.transaction(['attempts', 'progress'], 'readwrite')
+  const transaction = db.transaction(stores, 'readwrite')
   const completion = done(transaction)
   try {
     await Promise.all([update(transaction), completion])
@@ -140,6 +144,12 @@ async function write(update: (transaction: IDBTransaction) => Promise<void>) {
     throw error
   }
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(changed))
+}
+
+export async function saveVocabularyAttempt(attempt: VocabularyAttempt) {
+  await write(async transaction => {
+    await result(transaction.objectStore('vocabularyAttempts').put(attempt))
+  })
 }
 
 export async function saveAttempt(attempt: Attempt, { replace = false } = {}) {
@@ -183,29 +193,45 @@ function validAttempt(value: unknown): value is Attempt {
     && Number.isFinite(item.responseMs) && item.responseMs! >= 0 && item.responseMs! <= 24 * 60 * 60 * 1000
 }
 
-export function parseBackup(text: string) {
-  let data: { version?: unknown; attempts?: unknown }
-  try { data = JSON.parse(text) } catch { throw Error('JSON 백업 파일을 읽을 수 없어요.') }
-  if (!data || data.version !== 1 || !Array.isArray(data.attempts) || !data.attempts.every(validAttempt)) {
-    throw Error('지원하지 않거나 손상된 학습 기록 파일이에요.')
-  }
-  return data.attempts as Attempt[]
+function validVocabularyAttempt(value: unknown): value is VocabularyAttempt {
+  if (typeof value !== 'object' || value === null) return false
+  const item = value as Partial<VocabularyAttempt>
+  return typeof item.id === 'string' && item.id.length > 0 && item.id.length <= 256
+    && typeof item.wordId === 'string' && typeof item.category === 'string'
+    && vocabularyById.get(item.wordId)?.category === item.category
+    && (item.mode === 'memorize' || item.mode === 'meaning' || item.mode === 'match')
+    && typeof item.correct === 'boolean'
+    && Number.isSafeInteger(item.answeredAt) && item.answeredAt! >= 0 && item.answeredAt! <= 8_640_000_000_000_000
 }
 
+function readBackup(text: string) {
+  let data: { version?: unknown; attempts?: unknown; vocabularyAttempts?: unknown }
+  try { data = JSON.parse(text) } catch { throw Error('JSON 백업 파일을 읽을 수 없어요.') }
+  if (!data || data.version !== 1 || !Array.isArray(data.attempts) || !data.attempts.every(validAttempt)
+    || (data.vocabularyAttempts !== undefined
+      && (!Array.isArray(data.vocabularyAttempts) || !data.vocabularyAttempts.every(validVocabularyAttempt)))) {
+    throw Error('지원하지 않거나 손상된 학습 기록 파일이에요.')
+  }
+  return { attempts: data.attempts as Attempt[], vocabularyAttempts: (data.vocabularyAttempts ?? []) as VocabularyAttempt[] }
+}
+
+export const parseBackup = (text: string) => readBackup(text).attempts
+
 export async function exportHistory() {
-  const { attempts } = await readHistory()
-  return JSON.stringify({ version: 1, attempts }, null, 2)
+  const { attempts, vocabularyAttempts } = await readHistory()
+  return JSON.stringify({ version: 1, attempts, ...(vocabularyAttempts.length ? { vocabularyAttempts } : {}) }, null, 2)
 }
 
 export async function importHistory(text: string) {
-  const imported = parseBackup(text)
+  const imported = readBackup(text)
   let added = 0
   await write(async transaction => {
     const attempts = transaction.objectStore('attempts')
     const progress = transaction.objectStore('progress')
+    const vocabularyStore = transaction.objectStore('vocabularyAttempts')
     const known = await result<Attempt[]>(attempts.getAll())
     const combined = new Map(known.map(attempt => [attempt.id, attempt]))
-    for (const attempt of imported) {
+    for (const attempt of imported.attempts) {
       if (combined.has(attempt.id)) continue
       attempts.add(attempt)
       combined.set(attempt.id, attempt)
@@ -213,6 +239,15 @@ export async function importHistory(text: string) {
     }
     progress.clear()
     rebuildProgress([...combined.values()]).forEach(entry => progress.put(entry))
+    if (imported.vocabularyAttempts.length) {
+      const ids = new Set(await result(vocabularyStore.getAllKeys()))
+      for (const attempt of imported.vocabularyAttempts) {
+        if (ids.has(attempt.id)) continue
+        vocabularyStore.add(attempt)
+        ids.add(attempt.id)
+        added++
+      }
+    }
   })
   return added
 }
@@ -221,12 +256,13 @@ export async function clearHistory() {
   await write(transaction => Promise.all([
     result(transaction.objectStore('attempts').clear()),
     result(transaction.objectStore('progress').clear()),
+    result(transaction.objectStore('vocabularyAttempts').clear()),
   ]).then(() => {}))
 }
 
 export function useHistory() {
-  const [history, update] = useState<{ attempts: Attempt[]; progress: SkillProgress[]; loading: boolean; error: string }>({
-    attempts: [], progress: [], loading: true, error: '',
+  const [history, update] = useState<Awaited<ReturnType<typeof readHistory>> & { loading: boolean; error: string }>({
+    attempts: [], progress: [], vocabularyAttempts: [], loading: true, error: '',
   })
   useEffect(() => {
     let active = true
@@ -247,7 +283,7 @@ export function useHistory() {
   return history
 }
 
-export function todayAttempts(attempts: readonly Attempt[], now = Date.now()) {
+export function todayAttempts(attempts: readonly { answeredAt: number }[], now = Date.now()) {
   const start = new Date(now).setHours(0, 0, 0, 0)
   return attempts.filter(item => item.answeredAt >= start && item.answeredAt <= now).length
 }

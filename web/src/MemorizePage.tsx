@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type FormEvent, type PointerEvent } from 'react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { vocabularyCategories, type VocabularyCategory } from './data/vocabulary'
-import { saveAttempt } from './history'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { vocabularyCategories, vocabularyGroups, type VocabularyCategory } from './data/vocabulary'
+import { saveAttempt, saveVocabularyAttempt } from './history'
 import {
   distinctAudioCards, markMemoryCard, memoryDeck, memoryPool, memoryReading, memorySwipe, memoryTap, memoryTopics,
   parseVocabularyCategories, searchVocabulary, startMemoryRound,
@@ -11,12 +11,15 @@ import { useSpeech } from './speech'
 import { usePreferences } from './preferences'
 import { PitchAccent } from './PitchAccent'
 import type { Attempt } from './study'
+import { VocabularyCategoryPicker } from './VocabularyCategoryPicker'
+import { vocabularyById, type VocabularyAttempt } from './vocabularyStudy'
 
 interface MemorySetup {
   topic: MemoryTopic
   prompt: MemoryPrompt
   deck: MemoryItem[]
   autoplay?: boolean
+  vocabularyCategories?: VocabularyCategory[]
 }
 
 const isKanaTopic = (topic: MemoryTopic) => topic === 'hiragana' || topic === 'katakana'
@@ -208,16 +211,18 @@ function MemoryCard({ item, topic, prompt, feedback, priorGrade, previous, next,
   )
 }
 
+type CardAttempt = Attempt | VocabularyAttempt
+
 function MemoryRun({ setup, reset, referenceOpen }: { setup: MemorySetup; reset: () => void; referenceOpen: boolean }) {
   const [round, setRound] = useState(() => startMemoryRound(setup.deck))
   const [sessionId] = useState(() => crypto.randomUUID())
   const [ended, end] = useState(false)
-  const [unsaved, setUnsaved] = useState<Attempt[]>([])
+  const [unsaved, setUnsaved] = useState<CardAttempt[]>([])
   const [saving, setSaving] = useState(false)
   const [feedback, setFeedback] = useState<MemoryFeedback | null>(null)
   const [shownPosition, setShownPosition] = useState(0)
   const [advanceTo, setAdvanceTo] = useState<number>()
-  const attempts = useRef(new Map<string, Attempt>())
+  const attempts = useRef(new Map<string, CardAttempt>())
   const timer = useRef<number | undefined>(undefined)
   const item = round.cards[shownPosition]
   const playing = !!item && !ended
@@ -237,10 +242,11 @@ function MemoryRun({ setup, reset, referenceOpen }: { setup: MemorySetup; reset:
     return () => window.clearTimeout(advance)
   }, [advanceTo, referenceOpen])
 
-  async function persist(attempt: Attempt) {
+  async function persist(attempt: CardAttempt) {
     let failed = false
     try {
-      await saveAttempt(attempt, { replace: true })
+      if ('wordId' in attempt) await saveVocabularyAttempt(attempt)
+      else await saveAttempt(attempt, { replace: true })
     } catch {
       failed = true
     }
@@ -253,11 +259,11 @@ function MemoryRun({ setup, reset, referenceOpen }: { setup: MemorySetup; reset:
 
   function grade(known: boolean, heard: boolean, shownAt: number, answerWasShown: boolean, pronunciation: Promise<boolean>) {
     const now = Date.now()
+    const id = `${sessionId}:${round.number}:${shownPosition}`
+    const original = attempts.current.get(id)
     if (item.kanaId) {
-      const id = `${sessionId}:${round.number}:${shownPosition}`
-      const original = attempts.current.get(id)
       const attempt: Attempt = {
-        ...(original ?? {
+        ...(original && 'kanaId' in original ? original : {
           id,
           sessionId,
           kanaId: item.kanaId,
@@ -273,6 +279,16 @@ function MemoryRun({ setup, reset, referenceOpen }: { setup: MemorySetup; reset:
       }
       attempts.current.set(id, attempt)
       void persist(attempt)
+    } else if (setup.topic === 'vocabulary') {
+      const word = vocabularyById.get(item.id)
+      if (word) {
+        const attempt: VocabularyAttempt = {
+          id, wordId: word.id, category: word.category, mode: 'memorize', correct: known,
+          answeredAt: original?.answeredAt ?? now,
+        }
+        attempts.current.set(id, attempt)
+        void persist(attempt)
+      }
     }
     const updated = markMemoryCard(round, known, shownPosition)
     setRound(updated)
@@ -312,7 +328,7 @@ function MemoryRun({ setup, reset, referenceOpen }: { setup: MemorySetup; reset:
         </p>}
       </header>
       {unsaved.length > 0 && <div className="action-row">
-        <p role="alert">{unsaved.length}개의 가나 응답을 학습 기록에 저장하지 못했어요.</p>
+        <p role="alert">{unsaved.length}개의 암기 응답을 저장하지 못했어요.</p>
         <button type="button" className="action" disabled={saving} onClick={() => void retrySave()}>저장 다시 시도</button>
       </div>}
       {playing ? <MemoryCard key={`${round.number}:${shownPosition}`} item={item} topic={setup.topic}
@@ -338,6 +354,9 @@ function MemoryRun({ setup, reset, referenceOpen }: { setup: MemorySetup; reset:
           }}>← 이전 카드</button>
           {waiting && <button type="button" className="action" onClick={() => end(true)}>여기서 마치기</button>}
           <button type="button" className="action" onClick={reset}>새 암기 시작</button>
+          {setup.topic === 'vocabulary' && <Link className="action" to={`/games?category=${encodeURIComponent(
+            (setup.vocabularyCategories ?? []).join(','),
+          )}`}>이 카테고리로 게임</Link>}
         </div>
       </div>}
     </section>
@@ -470,32 +489,9 @@ function MemoryAutoplay({ setup, reset, referenceOpen }: { setup: MemorySetup; r
   </section>
 }
 
-const vocabularyGroups = Object.keys(vocabularyCategories) as VocabularyCategory[]
-
-function VocabularyCategoryPicker({ categories, update }: {
-  categories: readonly VocabularyCategory[]
-  update: (categories: VocabularyCategory[]) => void
-}) {
-  const summary = categories.length === 0 ? '전체'
-    : categories.length === 1 ? vocabularyCategories[categories[0]] : `${categories.length}개 선택`
-  return <details className="vocabulary-picker">
-    <summary>단어장 카테고리 <strong>{summary}</strong></summary>
-    <div className="vocabulary-picker-options" role="group" aria-label="단어장 카테고리 선택">
-      <button type="button" className="action" aria-pressed={!categories.length} onClick={() => update([])}>
-        전체 카테고리
-      </button>
-      {vocabularyGroups.map(key => <label key={key}>
-        <input type="checkbox" checked={categories.includes(key)} onChange={event => update(event.target.checked
-          ? [...categories, key] : categories.filter(category => category !== key))} />
-        {vocabularyCategories[key]}
-      </label>)}
-    </div>
-  </details>
-}
-
 function VocabularyList({ prompt, start, close }: {
   prompt: MemoryPrompt
-  start: (items: readonly MemoryItem[]) => void
+  start: (items: readonly MemoryItem[], categories: VocabularyCategory[]) => void
   close: () => void
 }) {
   const location = useLocation()
@@ -532,7 +528,7 @@ function VocabularyList({ prompt, start, close }: {
       </div>
       <div className="action-row vocabulary-list-actions">
         <p role="status">{items.length ? `${items.length}개 단어` : '검색 결과가 없어요.'}</p>
-        <button type="button" className="action primary" disabled={!deck.length} onClick={() => start(deck)}>
+        <button type="button" className="action primary" disabled={!deck.length} onClick={() => start(deck, categories)}>
           이 범위로 암기 시작{deck.length > 0 ? ` (${deck.length}개)` : ''}
         </button>
       </div>
@@ -602,7 +598,10 @@ export function MemorizePage({ referenceOpen = false }: { referenceOpen?: boolea
 
   function start(autoplay = false) {
     if (canStart) {
-      const memorySetup: MemorySetup = { topic, prompt, deck: memoryDeck(pool, selected, preferences.shuffleMemorizeCards), autoplay }
+      const memorySetup: MemorySetup = {
+        topic, prompt, deck: memoryDeck(pool, selected, preferences.shuffleMemorizeCards), autoplay,
+        vocabularyCategories: isVocabulary ? categories : undefined,
+      }
       void navigate('?session=1', { state: { memorySetup } })
     }
   }
@@ -615,9 +614,9 @@ export function MemorizePage({ referenceOpen = false }: { referenceOpen?: boolea
   if (showingList) {
     return <VocabularyList prompt={prompt}
       close={() => { if (state?.fromSetup) void navigate(-1); else void navigate('/memorize', { replace: true }) }}
-      start={items => {
+      start={(items, selectedCategories) => {
         const deck = memoryDeck(items, items.length, preferences.shuffleMemorizeCards)
-        const memorySetup: MemorySetup = { topic: 'vocabulary', prompt, deck }
+        const memorySetup: MemorySetup = { topic: 'vocabulary', prompt, deck, vocabularyCategories: selectedCategories }
         void navigate('?session=1', { state: { memorySetup } })
       }} />
   }

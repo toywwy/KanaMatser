@@ -4,6 +4,10 @@ import { similarGroups } from './data/extended'
 import { kana, scripts, type Kana, type Script } from './data/kana'
 import { saveAttempt } from './history'
 import { makeQuestion, shuffle, type Attempt, type Skill, type StudyType } from './study'
+import { VocabularyCategoryPicker } from './VocabularyCategoryPicker'
+import { VocabularyGame } from './VocabularyGames'
+import { parseVocabularyCategories } from './memorize'
+import { usePreferences } from './preferences'
 
 type Game = 'match' | 'memory' | 'speed' | 'similar'
 const gameNames = { match: '짝 맞추기', memory: '기억력 게임', speed: '60초 스피드 퀴즈', similar: '유사 문자 연습' } as const
@@ -231,19 +235,53 @@ function QuizGame({ pool, mode, restart }: { pool: Kana[]; mode: 'speed' | 'simi
 export function GamesPage() {
   const location = useLocation()
   const navigate = useNavigate()
+  const [preferences, updatePreferences] = usePreferences()
   const [script, setScript] = useState<Script>('hiragana')
   const [memorySize, setMemorySize] = useState<MemorySize>(5)
   const [group, setGroup] = useState(0)
   const [round, setRound] = useState(0)
-  const requested = new URLSearchParams(location.search).get('game')
+  const params = new URLSearchParams(location.search)
+  const requested = params.get('game')
   const game = requested && Object.hasOwn(gameNames, requested) ? requested as Game : null
+  const vocabularyMode = requested === 'vocabulary-meaning' ? 'meaning' : requested === 'vocabulary-match' ? 'match' : null
+  const activeCategories = parseVocabularyCategories(params.get('category'))
+  const vocabularyCategories = params.has('category') ? activeCategories
+    : preferences.vocabularyGameCategories ?? parseVocabularyCategories(preferences.memorizeSetup.category)
+  const vocabularyTitle = vocabularyMode === 'meaning' ? '단어 뜻 맞히기' : '단어 짝 맞추기'
   const restart = () => setRound(previous => previous + 1)
   const quizPool = game === 'similar' ? similarGroups[group] : kana.filter(entry => entry.script === script)
+  function closeGame() {
+    if (location.state?.fromGameMenu) void navigate(-1)
+    else void navigate('/games', { replace: true })
+  }
+  if (vocabularyMode) return <section>
+    <header className="page-intro"><h1>{vocabularyTitle}</h1><p>플레이한 단어의 카테고리에 결과가 저장돼요.</p></header>
+    <div className="stack">
+      <VocabularyGame key={location.key} mode={vocabularyMode} categories={activeCategories} />
+      <button type="button" className="action" onClick={closeGame}>게임 목록으로</button>
+    </div>
+  </section>
   return (
     <section>
       <header className="page-intro"><h1>{game ? gameNames[game] : '게임'}</h1><p>{game ? '게임 결과는 학습 기록에 저장됩니다.' : '짧은 게임으로 배운 문자를 복습하세요.'}</p></header>
       {game === null ? <div className="stack">
+        <section className="surface stack">
+          <h2>단어장 게임</h2>
+          <VocabularyCategoryPicker categories={vocabularyCategories}
+            update={selected => {
+              updatePreferences({ vocabularyGameCategories: selected })
+              if (params.has('category')) void navigate('/games', { replace: true })
+            }} />
+          <div className="form-grid game-menu">
+            {([['vocabulary-meaning', '단어 뜻 맞히기'], ['vocabulary-match', '단어 짝 맞추기']] as const).map(([mode, label]) => {
+              const query = new URLSearchParams({ game: mode,
+                category: vocabularyCategories.join(',') })
+              return <Link key={label} className="action" to={`?${query}`} state={{ fromGameMenu: true }}>{label}</Link>
+            })}
+          </div>
+        </section>
         <div className="surface form-grid">
+          <h2 className="memorize-topic">가나 게임</h2>
           <label>문자 체계<select value={script} onChange={event => setScript(event.target.value as Script)}>
             {Object.entries(scripts).map(([key, title]) => <option key={key} value={key}>{title}</option>)}
           </select></label>
@@ -257,7 +295,6 @@ export function GamesPage() {
           </label>
         </div>
         <div className="form-grid game-menu">
-          <Link className="action" to="/memorize">암기 카드</Link>
           {(Object.entries(gameNames) as [Game, string][]).map(([key, label]) =>
             <Link className="action" key={key} to={`?game=${key}`} state={{ fromGameMenu: true }}>{label}</Link>)}
           <Link className="action" to="/study" state={{ mode: 'convert' satisfies StudyType }}>문자 변환</Link>
@@ -267,10 +304,7 @@ export function GamesPage() {
         {game === 'match' ? <PairGame key={round} script={script} restart={restart} />
           : game === 'memory' ? <MemoryGame key={round} script={script} count={memorySize} restart={restart} />
           : <QuizGame key={`${game}:${round}`} pool={quizPool} mode={game} restart={restart} />}
-        <button type="button" className="action" onClick={() => {
-          if (location.state?.fromGameMenu) void navigate(-1)
-          else void navigate('/games', { replace: true })
-        }}>게임 목록으로</button>
+        <button type="button" className="action" onClick={closeGame}>게임 목록으로</button>
       </div>}
     </section>
   )

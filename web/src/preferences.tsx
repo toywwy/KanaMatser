@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { MemorizeSettings } from './memorize'
+import type { VocabularyCategory } from './data/vocabulary'
 
 interface Preferences {
   theme: 'light' | 'dark' | 'system'
@@ -15,6 +16,7 @@ interface Preferences {
   autoplayDelaySeconds: number
   loopAutoplay: boolean
   memorizeSetup: MemorizeSettings
+  vocabularyGameCategories?: VocabularyCategory[]
 }
 
 const defaults: Preferences = {

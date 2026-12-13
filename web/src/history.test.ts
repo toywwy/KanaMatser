@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { advance, clearHistory, exportHistory, importHistory, parseBackup, progressKey, saveAttempt, todayAttempts } from './history'
+import { advance, clearHistory, exportHistory, importHistory, parseBackup, progressKey, saveAttempt, saveVocabularyAttempt, todayAttempts } from './history'
 import type { Attempt } from './study'
+import { vocabularyScores, type VocabularyAttempt } from './vocabularyStudy'
 
 const day = 86_400_000
 const time = new Date(2026, 11, 9, 11).getTime()
@@ -112,6 +113,28 @@ describe('학습 기록 저장 및 복원', () => {
     expect(parseBackup(await exportHistory())).toHaveLength(2)
     await clearHistory()
     expect(parseBackup(await exportHistory())).toEqual([])
+  })
+
+  it('단어장 응답 정정, 카테고리별 게임 집계, 백업과 초기화가 동작한다', async () => {
+    const card: VocabularyAttempt = {
+      id: 'vocab:card', wordId: 'vocab-school-1', category: 'school', mode: 'memorize', correct: false, answeredAt: time,
+    }
+    await saveAttempt(a)
+    await saveVocabularyAttempt(card)
+    await saveVocabularyAttempt({ ...card, correct: true })
+    await saveVocabularyAttempt({ ...card, id: 'vocab:meaning', mode: 'meaning' })
+    await saveVocabularyAttempt({ ...card, id: 'vocab:match', wordId: 'vocab-food-1', category: 'food', mode: 'match', correct: true })
+    const backup = await exportHistory()
+    const scores = vocabularyScores(JSON.parse(backup).vocabularyAttempts as VocabularyAttempt[])
+    expect(scores.get('school:memorize')).toEqual({ total: 1, correct: 1 })
+    expect(scores.get('school:meaning')).toEqual({ total: 1, correct: 0 })
+    expect(scores.get('food:match')).toEqual({ total: 1, correct: 1 })
+    expect(parseBackup(backup)).toEqual([a])
+    await clearHistory()
+    expect(JSON.parse(await exportHistory()).vocabularyAttempts).toBeUndefined()
+    expect(await importHistory(backup)).toBe(4)
+    expect(await importHistory(backup)).toBe(0)
+    expect(await exportHistory()).toBe(backup)
   })
 
   it('형식 또는 값이 손상된 백업을 적용하기 전에 거부한다', async () => {

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { kanaById, practiceKana } from './data/extended'
+import { vocabularyCategories, vocabularyGroups } from './data/vocabulary'
 import {
   clearHistory, exportHistory, importHistory, progressKey, skills, skillTitles, todayAttempts, useClock, useHistory,
   type SkillProgress,
@@ -8,6 +9,7 @@ import {
 import { usePreferences } from './preferences'
 import { useJapaneseVoices, useSpeech } from './speech'
 import { isSuccess, type Attempt, type Mode, type Skill } from './study'
+import { vocabularyScores, type VocabularyAttempt, type VocabularyMode } from './vocabularyStudy'
 
 const reviewModes: Record<Skill, Mode> = {
   'glyph-to-reading': 'glyph-quiz',
@@ -88,7 +90,7 @@ function rate(attempts: Attempt[]) {
   return attempts.length ? `${Math.round(attempts.filter(attempt => isSuccess(attempt.result)).length / attempts.length * 100)}%` : '—'
 }
 
-export function DailyGoal({ attempts }: { attempts: Attempt[] }) {
+export function DailyGoal({ attempts }: { attempts: readonly { answeredAt: number }[] }) {
   const [preferences] = usePreferences()
   const current = todayAttempts(attempts, useClock())
   return (
@@ -99,8 +101,34 @@ export function DailyGoal({ attempts }: { attempts: Attempt[] }) {
   )
 }
 
+const scoreModes: { mode: VocabularyMode; title: string }[] = [
+  { mode: 'memorize', title: '암기' }, { mode: 'meaning', title: '뜻 맞히기' }, { mode: 'match', title: '짝 맞추기' },
+]
+
+function VocabularyStatistics({ attempts }: { attempts: VocabularyAttempt[] }) {
+  const scores = vocabularyScores(attempts)
+  return <section className="surface stack" aria-labelledby="vocabulary-stats-title">
+    <h2 id="vocabulary-stats-title">카테고리별 단어장 기록</h2>
+    {attempts.length === 0 && <p className="muted">암기에서 응답하거나 단어장 게임을 하면 여기에 기록돼요.</p>}
+    <table className="vocabulary-stats" aria-labelledby="vocabulary-stats-title">
+      <thead><tr><th scope="col">카테고리</th>{scoreModes.map(({ mode, title }) => <th scope="col" key={mode}>{title}</th>)}</tr></thead>
+      <tbody>{vocabularyGroups.map(category => <tr key={category}>
+        <th scope="row">{vocabularyCategories[category]}</th>
+        {scoreModes.map(({ mode }) => {
+          const score = scores.get(`${category}:${mode}`)
+          return <td key={mode}>{score ? <>
+            <strong>{mode === 'memorize' ? `${score.correct}/${score.total}` : `${Math.round(score.correct / score.total * 100)}%`}</strong>
+            <small>{mode === 'memorize' ? '알아요' : `${score.total}회`}</small>
+          </> : '—'}</td>
+        })}
+      </tr>)}</tbody>
+    </table>
+  </section>
+}
+
 export function StatsPage() {
   const history = useHistory()
+  const [tab, setTab] = useState<'vocabulary' | 'kana'>('vocabulary')
   const [filter, setFilter] = useState<Skill>('glyph-to-reading')
   const objective = history.attempts.filter(attempt => attempt.source === 'objective')
   const self = history.attempts.filter(attempt => attempt.source === 'self-assessment')
@@ -124,7 +152,12 @@ export function StatsPage() {
       <header className="page-intro"><h1>통계</h1><p>내 기기에 기록된 결과입니다.</p></header>
       {history.error && <p role="alert">{history.error}</p>}
       {history.loading ? <p role="status">학습 기록을 읽는 중…</p> : <div className="stack">
-        <DailyGoal attempts={history.attempts} />
+        <DailyGoal attempts={[...history.attempts, ...history.vocabularyAttempts]} />
+        <div className="form-grid" role="group" aria-label="통계 범위">
+          <button type="button" className="action" aria-pressed={tab === 'vocabulary'} onClick={() => setTab('vocabulary')}>단어장</button>
+          <button type="button" className="action" aria-pressed={tab === 'kana'} onClick={() => setTab('kana')}>가나</button>
+        </div>
+        {tab === 'vocabulary' ? <VocabularyStatistics attempts={history.vocabularyAttempts} /> : <>
         <dl className="summary-grid">
           <div><dt>학습한 문자</dt><dd>{studied.length}자</dd></div>
           <div><dt>암기 완료</dt><dd>{mastered.length}자</dd></div>
@@ -152,6 +185,7 @@ export function StatsPage() {
             return <div key={mode}><dt>{label}</dt><dd>{attempts.length}회 · {rate(attempts)}</dd></div>
           })}</dl>
         </section>
+        </>}
       </div>}
     </section>
   )

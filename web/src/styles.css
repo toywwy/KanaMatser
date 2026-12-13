@@ -206,6 +206,9 @@ h1 {
 .page-intro p { margin-top: .4rem; color: var(--muted); }
 .home-intro .action-row { margin-top: 1rem; }
 .home-options { margin-top: 1rem; }
+.home-options h2 { font-size: 1.18rem; font-weight: 750; }
+.home-card-actions { display: grid; gap: .55rem; margin-top: 1rem; }
+.home-card-actions .primary { min-height: 3.5rem; font-size: 1.05rem; }
 .form-grid, .choice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
 .form-grid > *, .choice-grid > * { min-width: 0; }
 .action-row { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
@@ -310,6 +313,12 @@ summary { min-height: 44px; align-content: center; cursor: pointer; font-weight:
 .kana-font-sample { letter-spacing: .15em; font-size: 1.48rem; }
 .memory-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .35rem; }
 .memory-card { min-height: 72px; padding-inline: .15rem; }
+.vocabulary-match-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.vocabulary-match-grid .memory-card { overflow-wrap: anywhere; }
+.vocabulary-stats { width: 100%; table-layout: fixed; font-size: .79rem; }
+.vocabulary-stats th, .vocabulary-stats td { padding: .45rem .18rem; border-bottom: 1px solid var(--line); text-align: center; }
+.vocabulary-stats th:first-child { width: 32%; text-align: start; }
+.vocabulary-stats small { display: block; color: var(--muted); }
 .app-shell:has(.memorize-active) { height: 100dvh; min-height: 0; }
 .app-shell:has(.memorize-active) .app-main { display: flex; flex-direction: column; min-height: 0; padding-block: .85rem 0; }
 .app-shell:has(.memorize-active) .bottom-nav { display: none; }

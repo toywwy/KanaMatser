@@ -13,8 +13,8 @@ import { WordsPage, WritingPage } from './WritingPage'
 
 const navigation = [
   { path: '/', label: '홈', icon: 'M3 10 12 3l9 7v10H3z M9 20v-6h6v6' },
-  { path: '/kana', label: '문자표', icon: 'M4 4h16v16H4z M4 10h16 M4 15h16 M10 4v16' },
-  { path: '/review', label: '복습', icon: 'M3 10a9 9 0 1 1 2 8 M3 4v6h6 M12 7v5l3 2' },
+  { path: '/memorize', label: '암기', icon: 'M6 3h13v16H6z M3 6v16h13 M9 8h7 M9 12h5' },
+  { path: '/games', label: '게임', icon: 'M7 7h10a4 4 0 0 1 4 4l1 5a2 2 0 0 1-3 2l-4-3H9l-4 3a2 2 0 0 1-3-2l1-5a4 4 0 0 1 4-4z M6 11h4 M8 9v4 M16 10h.01 M18 12h.01' },
   { path: '/stats', label: '통계', icon: 'M4 4v16h16 M8 16v-4 M13 16V7 M18 16V9' },
   { path: '/settings', label: '설정', icon: 'M4 6h16 M4 12h16 M4 18h16 M8 4v4 M16 10v4 M10 16v4' },
 ]
@@ -24,12 +24,15 @@ function Home() {
   return (
     <section aria-labelledby="home-title">
       <header className="home-intro">
-        <h1 id="home-title">가나 노트</h1>
-        <p>일본어 기본 92자부터 읽기, 듣기, 쓰기까지.</p>
-        <div className="action-row"><Link className="action primary" to="/memorize">암기 카드 <span aria-hidden="true">→</span></Link>
-          <Link className="action" to="/study">학습 시작</Link>
-          <Link className="action" to="/review">오늘의 복습</Link></div>
+        <h1 id="home-title">일본어 암기 카드</h1>
+        <p>히라가나·가타카나부터 기초 단어와 문장까지.</p>
+        <div className="home-card-actions">
+          <Link className="action primary" to="/memorize">암기 카드 시작 <span aria-hidden="true">→</span></Link>
+          <Link className="action" to="/memorize?view=vocabulary">기초 단어장 목록</Link>
+        </div>
       </header>
+      <section className="home-options stack" aria-labelledby="kana-practice">
+      <h2 id="kana-practice">가나 연습</h2>
       <div className="grid gap-3 sm:grid-cols-2">
         <Link className="script-card" to="/kana">
           <span className="script-glyph" lang="ja" aria-hidden="true">あ</span>
@@ -42,15 +45,16 @@ function Home() {
           <span className="card-arrow" aria-hidden="true">→</span>
         </Link>
       </div>
-      <div className="home-options stack">
         <div className="game-menu form-grid" aria-label="연습 메뉴">
-          <Link className="action" to="/games">게임</Link>
+          <Link className="action" to="/study">가나 퀴즈</Link>
+          <Link className="action" to="/review">가나 복습</Link>
           <Link className="action" to="/writing">쓰기 연습</Link>
           <Link className="action" to="/words">단어 읽기</Link>
         </div>
-        {history.error ? <p role="alert">{history.error}</p>
-          : history.loading ? <p role="status" className="muted">학습 기록을 읽는 중…</p> : <DailyGoal attempts={history.attempts} />}
-      </div>
+      </section>
+      {history.error ? <p role="alert">{history.error}</p>
+        : history.loading ? <p role="status" className="muted home-options">학습 기록을 읽는 중…</p>
+          : <div className="home-options"><DailyGoal attempts={[...history.attempts, ...history.vocabularyAttempts]} /></div>}
     </section>
   )
 }

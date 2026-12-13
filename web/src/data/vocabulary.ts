@@ -14,6 +14,7 @@ export const vocabularyCategories = {
 } as const
 
 export type VocabularyCategory = keyof typeof vocabularyCategories
+export const vocabularyGroups = Object.keys(vocabularyCategories) as VocabularyCategory[]
 export interface StudyExample { japanese: string; korean: string }
 type WordEntry = readonly [glyph: string, korean: string, romaji: string, meaning: string, japanese: string, translation: string]
 
