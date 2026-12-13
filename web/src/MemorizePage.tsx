@@ -4,7 +4,7 @@ import { vocabularyCategories, vocabularyGroups, type VocabularyCategory } from 
 import { saveAttempt, saveVocabularyAttempt, useVocabularyBookmarks } from './history'
 import {
   distinctAudioCards, markMemoryCard, memoryDeck, memoryPool, memoryReading, memorySpeechText, memorySwipe, memoryTap, memoryTopics,
-  parseVocabularyCategories, searchVocabulary, startMemoryRound,
+  parseVocabularyCategories, searchVocabulary, spokenMeaning, startMemoryRound,
   type MemorizeSettings, type MemoryItem, type MemoryPrompt, type MemorySetup, type MemoryTopic,
 } from './memorize'
 import { useSpeech } from './speech'
@@ -411,7 +411,9 @@ function MemoryAutoplay({ setup, reset, referenceOpen }: { setup: MemorySetup; r
   const stopSpeech = useEffectEvent(speech.stop)
   const playAnswer = useEffectEvent(async (meaning?: string) => {
     const readMeaning = setup.topic === 'vocabulary' ? readVocabularyMeaning : showAutoplayAnswers
-    if (readMeaning && meaning) await speech.play(meaning, 'ko-KR')
+    if (!readMeaning || !meaning) return
+    const aloud = spokenMeaning(meaning)
+    if (aloud) await speech.play(aloud, 'ko-KR')
   })
   const playing = phase === 'speaking' || phase === 'waiting'
 

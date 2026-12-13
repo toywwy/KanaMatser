@@ -1,8 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import { vocabulary, vocabularyCategories, type VocabularyCategory } from './data/vocabulary'
-import { distinctAudioCards, markMemoryCard, memoryDeck, memoryPool, memoryReading, memorySpeechText, memorySwipe, memoryTap, parseVocabularyCategories, searchVocabulary, startMemoryRound } from './memorize'
+import {
+  distinctAudioCards, markMemoryCard, memoryDeck, memoryPool, memoryReading, memorySpeechText, memorySwipe, memoryTap,
+  parseVocabularyCategories, searchVocabulary, spokenMeaning, startMemoryRound,
+} from './memorize'
 
 describe('암기 카드', () => {
+  it('한국어 뜻을 재생할 때만 괄호 속 설명을 제외한다', () => {
+    const word = searchVocabulary('greetings', 'こんにちは')[0]
+    expect(word.meaning).toBe('안녕하세요 (낮 인사)')
+    expect(spokenMeaning(word.meaning)).toBe('안녕하세요')
+    expect(spokenMeaning('안녕（인사）, 잘 가요 (작별)')).toBe('안녕, 잘 가요')
+    expect(spokenMeaning('(설명)')).toBe('')
+    expect(spokenMeaning('남자, 남성')).toBe('남자, 남성')
+    for (const word of vocabulary) expect(spokenMeaning(word.meaning)).not.toMatch(/[()（）]/u)
+  })
   it('私 카드는 한자 표기를 유지하면서 지정한 일본어 읽기를 재생한다', () => {
     const word = memoryPool('vocabulary', 'audio', false, 'people').find(item => item.glyph === '私')!
     expect(memoryReading(word)).toBe('와타시(watashi)')

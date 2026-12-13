@@ -122,6 +122,8 @@ export function memoryPool(
 
 export const memoryReading = (item: MemoryItem) => `${item.korean}(${item.romaji})`
 export const memorySpeechText = (item: MemoryItem) => item.speechText ?? item.glyph
+export const spokenMeaning = (meaning: string) => meaning.replace(/\([^()]*\)|（[^（）]*）/gu, ' ')
+  .replace(/\s+/gu, ' ').replace(/\s+([,.!?·])/gu, '$1').trim()
 export const memoryDeck = (pool: readonly MemoryItem[], count: number, randomized = true) =>
   (randomized ? shuffle(pool) : pool).slice(0, count)
 
