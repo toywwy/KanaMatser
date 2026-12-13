@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { allKana, categories, similarGroups } from './data/extended'
-import { kana, rowOrder, scripts, vowels, type Kana, type Row } from './data/kana'
+import { kana, rowOrder, scripts, vowels, type Kana, type Row, type Script } from './data/kana'
 import { usePreferences } from './preferences'
 import { useSpeech } from './speech'
 import { canWrite } from './WritingPage'
@@ -19,7 +19,7 @@ function Reading({ entry }: { entry: Kana }) {
   )
 }
 
-function KanaDetails({ entry, onClose }: { entry: Kana; onClose: () => void }) {
+function KanaDetails({ entry, onClose, allowWriting }: { entry: Kana; onClose: () => void; allowWriting: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const speech = useSpeech()
   const pair = allKana.find(other => other.kanaKey === entry.kanaKey && other.script !== entry.script)
@@ -41,7 +41,7 @@ function KanaDetails({ entry, onClose }: { entry: Kana; onClose: () => void }) {
           onClick={() => void speech.play(entry.category === 'sokuon' ? 'きって' : entry.category === 'long-vowel' ? 'コーヒー' : entry.glyph)}>
           {speech.status === 'playing' ? '재생 중…' : contextual ? '예시 발음 듣기' : '발음 듣기'}
         </button>
-        {canWrite(entry.glyph) && <Link className="action" to={`/writing?kana=${entry.id}`}>써 보기</Link>}
+        {allowWriting && canWrite(entry.glyph) && <Link className="action" to={`/writing?kana=${entry.id}`}>써 보기</Link>}
       </div>
       {speech.error && <p role="alert">{speech.error}</p>}
     </dialog>
@@ -59,8 +59,32 @@ function KanaTile({ entry, show }: { entry: Kana; show: (entry: Kana) => void })
 
 export function KanaChart() {
   const [params, setParams] = useSearchParams()
-  const [selected, select] = useState<Kana | null>(null)
   const script = params.get('script') === 'katakana' ? 'katakana' : 'hiragana'
+  return <Chart script={script} changeScript={next => setParams(next === 'katakana' ? { script: next } : {})} />
+}
+
+export function KanaReference({ initialScript, close }: { initialScript: Script; close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [script, setScript] = useState(initialScript)
+  useEffect(() => { dialog.current?.showModal() }, [])
+  return <dialog className="kana-dialog kana-reference" ref={dialog}
+    onClose={event => { if (event.target === event.currentTarget) close() }} aria-label="문자표 바로 보기">
+    <div className="kana-reference-actions">
+      <button className="action" type="button" onClick={() => dialog.current?.close()}>닫기</button>
+    </div>
+    <Chart script={script} changeScript={setScript} reference />
+  </dialog>
+}
+
+function Chart({ script, changeScript, reference = false }: {
+  script: Script
+  changeScript: (script: Script) => void
+  reference?: boolean
+}) {
+  const [selected, select] = useState<Kana | null>(null)
+  const titleId = useId()
+  const noteId = useId()
+  const Title = reference ? 'h2' : 'h1'
   const label = scripts[script]
   const [selectedCategory, setCategory] = useState<Kana['category']>('basic')
   const category = script === 'hiragana' && selectedCategory === 'long-vowel' ? 'basic' : selectedCategory
@@ -69,21 +93,17 @@ export function KanaChart() {
   const characters = (category === 'basic' ? kana : allKana)
     .filter(entry => entry.script === script && entry.category === category && (rowId === 'all' || entry.rowId === rowId))
 
-  function changeScript(katakana: boolean) {
-    setParams(katakana ? { script: 'katakana' } : {})
-  }
-
   return (
-    <section aria-labelledby="chart-title">
+    <section aria-labelledby={titleId}>
       <header className="chart-heading">
-        <div><h1 id="chart-title">기본 문자표</h1><p>히라가나와 가타카나 기본·확장 문자</p></div>
+        <div><Title id={titleId}>기본 문자표</Title><p>히라가나와 가타카나 기본·확장 문자</p></div>
         <span lang="ja" aria-hidden="true">{script === 'hiragana' ? 'あ' : 'ア'}</span>
       </header>
       <div className="script-picker grid grid-cols-2" role="group" aria-label="문자 체계">
-        <button type="button" aria-pressed={script === 'hiragana'} onClick={() => changeScript(false)}>
+        <button type="button" aria-pressed={script === 'hiragana'} onClick={() => changeScript('hiragana')}>
           <span lang="ja" aria-hidden="true">あ</span> 히라가나
         </button>
-        <button type="button" aria-pressed={script === 'katakana'} onClick={() => changeScript(true)}>
+        <button type="button" aria-pressed={script === 'katakana'} onClick={() => changeScript('katakana')}>
           <span lang="ja" aria-hidden="true">ア</span> 가타카나
         </button>
       </div>
@@ -102,7 +122,7 @@ export function KanaChart() {
       </div>
       <p className="sr-only" role="status">{label} {categories[category]} {characters.length}자</p>
       {category === 'basic' ? (
-        <table className="kana-table" aria-label={`${label} 기본 문자표`} aria-describedby="pronunciation-note">
+        <table className="kana-table" aria-label={`${label} 기본 문자표`} aria-describedby={noteId}>
           <colgroup><col className="row-column" /><col span={5} /></colgroup>
           <thead><tr><th scope="col">행</th>{vowels.map(vowel => <th scope="col" key={vowel}>{vowel}</th>)}</tr></thead>
           <tbody>
@@ -123,9 +143,9 @@ export function KanaChart() {
       ) : (
         <div className="extra-grid">{characters.map(entry => <KanaTile key={entry.id} entry={entry} show={select} />)}</div>
       )}
-      <p className="pronunciation-note" id="pronunciation-note">한글 발음은 참고 표기예요. <span lang="ja">を・ヲ</span>는 보통 ‘오’로 발음하고,{' '}
+      <p className="pronunciation-note" id={noteId}>한글 발음은 참고 표기예요. <span lang="ja">を・ヲ</span>는 보통 ‘오’로 발음하고,{' '}
         <span lang="ja">ん・ン</span>은 앞뒤 소리에 따라 발음이 달라져요.</p>
-      {selected && <KanaDetails key={selected.id} entry={selected} onClose={() => select(null)} />}
+      {selected && <KanaDetails key={selected.id} entry={selected} onClose={() => select(null)} allowWriting={!reference} />}
     </section>
   )
 }

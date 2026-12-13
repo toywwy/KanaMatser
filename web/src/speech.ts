@@ -3,8 +3,13 @@ import { TextToSpeech } from '@capacitor-community/text-to-speech'
 import { useEffect, useRef, useState } from 'react'
 import { usePreferences } from './preferences'
 
-const unavailable = '일본어 음성을 사용할 수 없어요. 기기의 일본어 음성 설정을 확인해 주세요.'
-const japanese = (language: string) => /^ja(?:[-_]|$)/i.test(language)
+type SpeechLanguage = 'ja-JP' | 'ko-KR'
+const unavailable = (language: SpeechLanguage) => {
+  const name = language === 'ja-JP' ? '일본어' : '한국어'
+  return `${name} 음성을 사용할 수 없어요. 기기의 ${name} 음성 설정을 확인해 주세요.`
+}
+const matchesLanguage = (language: SpeechLanguage, voiceLanguage: string) =>
+  voiceLanguage.toLowerCase().split(/[-_]/)[0] === language.slice(0, 2)
 const browserEngine = () => typeof window === 'undefined' ? undefined : window.speechSynthesis
 
 interface Voice {
@@ -17,7 +22,7 @@ async function voices(): Promise<Voice[]> {
   const available = Capacitor.isNativePlatform()
     ? (await TextToSpeech.getSupportedVoices()).voices
     : browserEngine()?.getVoices() ?? []
-  return available.flatMap((voice, index) => japanese(voice.lang)
+  return available.flatMap((voice, index) => matchesLanguage('ja-JP', voice.lang)
     ? [{ key: voice.voiceURI || voice.name, name: voice.name, index }]
     : [])
 }
@@ -38,19 +43,18 @@ export function useJapaneseVoices() {
   return list
 }
 
-async function startSpeech(text: string, rate: number, key: string, signal: AbortSignal) {
+async function startSpeech(text: string, rate: number, key: string, signal: AbortSignal, language: SpeechLanguage) {
   if (Capacitor.isNativePlatform()) {
     const voice = key ? (await voices()).find(option => option.key === key) : undefined
     if (signal.aborted) return
     signal.addEventListener('abort', () => void TextToSpeech.stop().catch(() => {}), { once: true })
-    await TextToSpeech.speak({ text, lang: 'ja-JP', rate, voice: voice?.index })
+    await TextToSpeech.speak({ text, lang: language, rate, voice: voice?.index })
     return
   }
   const engine = browserEngine()
-  const all = engine?.getVoices() ?? []
-  const voice = all.find(option => japanese(option.lang) && (option.voiceURI || option.name) === key)
-    ?? all.find(option => japanese(option.lang))
-  if (!engine || !voice) throw Error(unavailable)
+  const compatible = engine?.getVoices().filter(option => matchesLanguage(language, option.lang)) ?? []
+  const voice = compatible.find(option => (option.voiceURI || option.name) === key) ?? compatible[0]
+  if (!engine || !voice) throw Error(unavailable(language))
   if (signal.aborted) return
   await new Promise<void>((resolve, reject) => {
     const message = new SpeechSynthesisUtterance(text)
@@ -58,15 +62,15 @@ async function startSpeech(text: string, rate: number, key: string, signal: Abor
     message.lang = voice.lang
     message.rate = rate
     message.onend = () => resolve()
-    message.onerror = () => reject(Error(unavailable))
+    message.onerror = () => reject(Error(unavailable(language)))
     signal.addEventListener('abort', () => engine.cancel(), { once: true })
     engine.cancel()
     engine.speak(message)
   })
 }
 
-export async function speak(text: string, rate: number, key: string, request: AbortSignal) {
-  if (request.aborted) throw Error(unavailable)
+export async function speak(text: string, rate: number, key: string, request: AbortSignal, language: SpeechLanguage = 'ja-JP') {
+  if (request.aborted) throw Error(unavailable(language))
   const playback = new AbortController()
   const cancel = () => playback.abort()
   request.addEventListener('abort', cancel, { once: true })
@@ -74,9 +78,9 @@ export async function speak(text: string, rate: number, key: string, request: Ab
   try {
     await Promise.race([
       new Promise<never>((_, reject) => {
-        playback.signal.addEventListener('abort', () => reject(Error(unavailable)), { once: true })
+        playback.signal.addEventListener('abort', () => reject(Error(unavailable(language))), { once: true })
       }),
-      startSpeech(text, rate, key, playback.signal),
+      startSpeech(text, rate, language === 'ja-JP' ? key : '', playback.signal, language),
     ])
   } finally {
     clearTimeout(timeout)
@@ -87,21 +91,25 @@ export async function speak(text: string, rate: number, key: string, request: Ab
 export function useSpeech() {
   const [preferences] = usePreferences()
   const [status, setStatus] = useState<'idle' | 'playing' | 'finished' | 'error'>('idle')
+  const [failedLanguage, setFailedLanguage] = useState<SpeechLanguage>('ja-JP')
   const request = useRef<AbortController | null>(null)
   useEffect(() => () => request.current?.abort(), [])
 
-  async function play(text: string) {
+  async function play(text: string, language: SpeechLanguage = 'ja-JP') {
     request.current?.abort()
     const current = new AbortController()
     request.current = current
     setStatus('playing')
     try {
-      await speak(text, preferences.rate, preferences.voice, current.signal)
+      await speak(text, preferences.rate, preferences.voice, current.signal, language)
       if (current.signal.aborted) return false
       setStatus('finished')
       return true
     } catch {
-      if (!current.signal.aborted) setStatus('error')
+      if (!current.signal.aborted) {
+        setFailedLanguage(language)
+        setStatus('error')
+      }
       return false
     } finally {
       if (request.current === current) request.current = null
@@ -111,5 +119,5 @@ export function useSpeech() {
     request.current?.abort()
     setStatus('idle')
   }
-  return { play, stop, status, error: status === 'error' ? unavailable : '' }
+  return { play, stop, status, error: status === 'error' ? unavailable(failedLanguage) : '' }
 }

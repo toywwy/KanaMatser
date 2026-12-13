@@ -1,8 +1,9 @@
 import { App as CapacitorApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useEffectEvent } from 'react'
-import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { KanaChart } from './KanaChart'
+import { Link, NavLink, Route, Routes, useLocation, useNavigate, type Location } from 'react-router-dom'
+import { KanaChart, KanaReference } from './KanaChart'
+import type { Script } from './data/kana'
 import { GamesPage } from './GamesPage'
 import { useHistory } from './history'
 import { MemorizePage } from './MemorizePage'
@@ -65,13 +66,17 @@ function PageNotice({ title, message }: { title: string; message: string }) {
 }
 
 export function App() {
-  const { pathname, search } = useLocation()
+  const location = useLocation()
+  const overlay = location.state as { kanaReference?: Script; background?: Location } | null
+  const referenceOpen = location.pathname === '/kana' && !!overlay?.kanaReference && !!overlay.background
+  const page = referenceOpen ? overlay.background! : location
+  const { pathname, search } = page
   const navigate = useNavigate()
   const chartScript = pathname === '/kana'
     ? new URLSearchParams(search).get('script') === 'katakana' ? 'katakana' : 'hiragana'
     : undefined
   const handleBack = useEffectEvent(() => {
-    const dialog = document.querySelector<HTMLDialogElement>('dialog[open]')
+    const dialog = Array.from(document.querySelectorAll<HTMLDialogElement>('dialog[open]')).at(-1)
     if (dialog) {
       dialog.close()
     } else if (window.history.state?.idx > 0) {
@@ -103,20 +108,22 @@ export function App() {
           <span lang="ja" aria-hidden="true">か</span>Kana Master
         </Link>
         <nav className="brand-shortcuts" aria-label="문자표 바로가기">
-          <Link to="/kana" aria-label="히라가나 문자표" aria-current={chartScript === 'hiragana' ? 'page' : undefined}>
+          <Link to="/kana" state={{ kanaReference: 'hiragana', background: page }} aria-haspopup="dialog"
+            aria-label="히라가나 문자표" aria-current={chartScript === 'hiragana' ? 'page' : undefined}>
             <span lang="ja" aria-hidden="true">あ</span>
           </Link>
-          <Link to="/kana?script=katakana" aria-label="가타카나 문자표"
+          <Link to="/kana?script=katakana" state={{ kanaReference: 'katakana', background: page }} aria-haspopup="dialog"
+            aria-label="가타카나 문자표"
             aria-current={chartScript === 'katakana' ? 'page' : undefined}>
             <span lang="ja" aria-hidden="true">ア</span>
           </Link>
         </nav>
       </header>
       <main id="main" tabIndex={-1} className="app-main flex-1">
-        <Routes>
+        <Routes location={page}>
           <Route path="/" element={<Home />} />
           <Route path="/kana" element={<KanaChart />} />
-          <Route path="/memorize" element={<MemorizePage />} />
+          <Route path="/memorize" element={<MemorizePage referenceOpen={referenceOpen} />} />
           <Route path="/study" element={<StudySetup />} />
           <Route path="/study/flashcard" element={<StudySession />} />
           <Route path="/study/quiz" element={<StudySession />} />
@@ -141,6 +148,7 @@ export function App() {
           </NavLink>
         ))}
       </nav>
+      {referenceOpen && <KanaReference key={location.key} initialScript={overlay.kanaReference!} close={() => void navigate(-1)} />}
     </div>
   )
 }

@@ -43,4 +43,11 @@ describe('Android 일본어 발음 재생', () => {
     controller.abort()
     expect(TextToSpeech.stop).not.toHaveBeenCalled()
   })
+
+  it('한국어 뜻은 선택한 일본어 음성을 적용하지 않고 한국어로 읽는다', async () => {
+    vi.mocked(TextToSpeech.speak).mockResolvedValue(undefined)
+    await speak('학교', 1, 'ja-voice', new AbortController().signal, 'ko-KR')
+    expect(TextToSpeech.getSupportedVoices).not.toHaveBeenCalled()
+    expect(TextToSpeech.speak).toHaveBeenCalledWith({ text: '학교', lang: 'ko-KR', rate: 1, voice: undefined })
+  })
 })

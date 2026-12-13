@@ -46,7 +46,7 @@ function CardExample({ item, prompt, shown }: { item: MemoryItem; prompt: Memory
   </aside>
 }
 
-function MemoryCard({ item, topic, prompt, feedback, priorGrade, previous, next, grade, finish }: {
+function MemoryCard({ item, topic, prompt, feedback, priorGrade, previous, next, grade, finish, referenceOpen }: {
   item: MemoryItem
   topic: MemoryTopic
   prompt: MemoryPrompt
@@ -56,8 +56,10 @@ function MemoryCard({ item, topic, prompt, feedback, priorGrade, previous, next,
   next?: () => void
   grade: (known: boolean, heard: boolean, shownAt: number, answerWasShown: boolean, pronunciation: Promise<boolean>) => void
   finish: () => void
+  referenceOpen: boolean
 }) {
   const speech = useSpeech()
+  const stopSpeech = useEffectEvent(speech.stop)
   const [preferences, updatePreferences] = usePreferences()
   const [revealed, reveal] = useState(false)
   const [heard, setHeard] = useState(false)
@@ -78,6 +80,7 @@ function MemoryCard({ item, topic, prompt, feedback, priorGrade, previous, next,
     const firstControl = audioPrompt ? audioButton : cardButton
     firstControl.current?.focus({ preventScroll: true })
   }, [audioPrompt])
+  useEffect(() => { if (referenceOpen) stopSpeech() }, [referenceOpen])
 
   function showAnswer() {
     if (!ready || shown) return
@@ -205,7 +208,7 @@ function MemoryCard({ item, topic, prompt, feedback, priorGrade, previous, next,
   )
 }
 
-function MemoryRun({ setup, reset }: { setup: MemorySetup; reset: () => void }) {
+function MemoryRun({ setup, reset, referenceOpen }: { setup: MemorySetup; reset: () => void; referenceOpen: boolean }) {
   const [round, setRound] = useState(() => startMemoryRound(setup.deck))
   const [sessionId] = useState(() => crypto.randomUUID())
   const [ended, end] = useState(false)
@@ -213,6 +216,7 @@ function MemoryRun({ setup, reset }: { setup: MemorySetup; reset: () => void }) 
   const [saving, setSaving] = useState(false)
   const [feedback, setFeedback] = useState<MemoryFeedback | null>(null)
   const [shownPosition, setShownPosition] = useState(0)
+  const [advanceTo, setAdvanceTo] = useState<number>()
   const attempts = useRef(new Map<string, Attempt>())
   const timer = useRef<number | undefined>(undefined)
   const item = round.cards[shownPosition]
@@ -223,6 +227,15 @@ function MemoryRun({ setup, reset }: { setup: MemorySetup; reset: () => void }) 
     window.clearTimeout(timer.current)
     timer.current = undefined
   }, [])
+  useEffect(() => {
+    if (referenceOpen || advanceTo === undefined) return
+    const advance = window.setTimeout(() => {
+      setFeedback(null)
+      setShownPosition(advanceTo)
+      setAdvanceTo(undefined)
+    })
+    return () => window.clearTimeout(advance)
+  }, [advanceTo, referenceOpen])
 
   async function persist(attempt: Attempt) {
     let failed = false
@@ -268,10 +281,9 @@ function MemoryRun({ setup, reset }: { setup: MemorySetup; reset: () => void }) 
       await pronunciation
       if (timer.current !== transition) return
       timer.current = undefined
-      setFeedback(null)
       const next = shownPosition + 1
       const justCompleted = round.position !== round.cards.length && updated.position === round.cards.length
-      setShownPosition(justCompleted || next >= round.cards.length ? updated.position : next)
+      setAdvanceTo(justCompleted || next >= round.cards.length ? updated.position : next)
     }, answerWasShown ? 280 : 700)
     timer.current = transition
   }
@@ -280,6 +292,7 @@ function MemoryRun({ setup, reset }: { setup: MemorySetup; reset: () => void }) 
     window.clearTimeout(timer.current)
     timer.current = undefined
     setFeedback(null)
+    setAdvanceTo(undefined)
     end(true)
   }
 
@@ -303,7 +316,8 @@ function MemoryRun({ setup, reset }: { setup: MemorySetup; reset: () => void }) 
         <button type="button" className="action" disabled={saving} onClick={() => void retrySave()}>저장 다시 시도</button>
       </div>}
       {playing ? <MemoryCard key={`${round.number}:${shownPosition}`} item={item} topic={setup.topic}
-        prompt={setup.prompt} feedback={feedback} grade={grade} finish={finish} priorGrade={round.grades[shownPosition]}
+        prompt={setup.prompt} feedback={feedback} grade={grade} finish={finish}
+        referenceOpen={referenceOpen} priorGrade={round.grades[shownPosition]}
         previous={shownPosition > 0 ? () => setShownPosition(shownPosition - 1) : undefined}
         next={shownPosition + 1 < round.cards.length || round.position === round.cards.length
           ? () => setShownPosition(shownPosition + 1) : undefined} /> : <div className="surface stack">
@@ -332,7 +346,7 @@ function MemoryRun({ setup, reset }: { setup: MemorySetup; reset: () => void }) 
 
 const autoplayDelays = [1, 2, 3, 5, 10]
 
-function MemoryAutoplay({ setup, reset }: { setup: MemorySetup; reset: () => void }) {
+function MemoryAutoplay({ setup, reset, referenceOpen }: { setup: MemorySetup; reset: () => void; referenceOpen: boolean }) {
   const [preferences, updatePreferences] = usePreferences()
   const [index, setIndex] = useState(0)
   const [phase, setPhase] = useState<'speaking' | 'waiting' | 'paused' | 'complete'>('speaking')
@@ -341,20 +355,27 @@ function MemoryAutoplay({ setup, reset }: { setup: MemorySetup; reset: () => voi
   const item = setup.deck[index]
   const last = index === setup.deck.length - 1
   const play = useEffectEvent(speech.play)
+  const stopSpeech = useEffectEvent(speech.stop)
+  const playAnswer = useEffectEvent(async (meaning?: string) => {
+    if (showAutoplayAnswers && meaning) await speech.play(meaning, 'ko-KR')
+  })
   const playing = phase === 'speaking' || phase === 'waiting'
   const showJapanese = showAutoplayAnswers || setup.prompt === 'glyph'
 
   useEffect(() => {
-    if (phase !== 'speaking') return
+    if (referenceOpen || phase !== 'speaking') return
     let active = true
-    void Promise.resolve().then(() => active && play(item.glyph)).then(played => {
+    void Promise.resolve().then(() => active && play(item.glyph)).then(async played => {
+      if (active && played) await playAnswer(item.meaning)
       if (active) setPhase(played ? 'waiting' : 'paused')
     })
     return () => { active = false }
-  }, [index, item.glyph, phase])
+  }, [index, item.glyph, item.meaning, phase, referenceOpen])
+
+  useEffect(() => { if (referenceOpen) stopSpeech() }, [referenceOpen])
 
   useEffect(() => {
-    if (phase !== 'waiting') return
+    if (referenceOpen || phase !== 'waiting') return
     const timer = window.setTimeout(() => {
       if (last) setPhase('complete')
       else {
@@ -363,7 +384,7 @@ function MemoryAutoplay({ setup, reset }: { setup: MemorySetup; reset: () => voi
       }
     }, autoplayDelaySeconds * 1000)
     return () => window.clearTimeout(timer)
-  }, [autoplayDelaySeconds, index, last, phase])
+  }, [autoplayDelaySeconds, index, last, phase, referenceOpen])
 
   function move(delta: number) {
     speech.stop()
@@ -516,7 +537,7 @@ function VocabularyList({ prompt, start, close }: {
   </section>
 }
 
-export function MemorizePage() {
+export function MemorizePage({ referenceOpen = false }: { referenceOpen?: boolean }) {
   const [preferences, updatePreferences] = usePreferences()
   const location = useLocation()
   const navigate = useNavigate()
@@ -548,8 +569,8 @@ export function MemorizePage() {
 
   if (setup) {
     const reset = () => void navigate(-1)
-    return setup.autoplay ? <MemoryAutoplay key={location.key} setup={setup} reset={reset} />
-      : <MemoryRun key={location.key} setup={setup} reset={reset} />
+    return setup.autoplay ? <MemoryAutoplay key={location.key} setup={setup} reset={reset} referenceOpen={referenceOpen} />
+      : <MemoryRun key={location.key} setup={setup} reset={reset} referenceOpen={referenceOpen} />
   }
   if (showingList) {
     return <VocabularyList prompt={prompt}

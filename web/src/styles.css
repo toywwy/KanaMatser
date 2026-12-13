@@ -278,6 +278,8 @@ legend { padding-inline: .25rem; font-weight: 750; }
   color: var(--text);
 }
 .kana-dialog::backdrop { background: rgb(15 24 18 / 48%); }
+.kana-reference { width: min(42rem, calc(100% - 1.25rem)); }
+.kana-reference-actions { display: flex; justify-content: flex-end; margin-bottom: .35rem; }
 .kana-dialog > p, .kana-dialog > .action-row { margin-top: .6rem; }
 .dialog-heading, .goal > div, .plain-list > div { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .detail-glyph { text-align: center; font-size: 4.5rem; line-height: 1.2; }
