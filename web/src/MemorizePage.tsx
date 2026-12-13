@@ -54,7 +54,7 @@ function MemoryCard({ item, topic, prompt, feedback, priorGrade, previous, next,
   priorGrade?: boolean
   previous?: () => void
   next?: () => void
-  grade: (known: boolean, heard: boolean, shownAt: number, answerWasShown: boolean) => void
+  grade: (known: boolean, heard: boolean, shownAt: number, answerWasShown: boolean, pronunciation: Promise<boolean>) => void
   finish: () => void
 }) {
   const speech = useSpeech()
@@ -88,7 +88,7 @@ function MemoryCard({ item, topic, prompt, feedback, priorGrade, previous, next,
   function classify(known: boolean) {
     if (!canGrade || submitted.current) return
     submitted.current = true
-    grade(known, audioPrompt && heard, shownAt, shown)
+    grade(known, audioPrompt && heard, shownAt, shown, speech.play(item.glyph))
   }
 
   function pointerStart(event: PointerEvent<HTMLButtonElement>) {
@@ -219,7 +219,10 @@ function MemoryRun({ setup, reset }: { setup: MemorySetup; reset: () => void }) 
   const playing = !!item && !ended
   const waiting = !!round.missed.length && !ended
   const remaining = round.cards.filter((_, index) => round.grades[index] !== true)
-  useEffect(() => () => window.clearTimeout(timer.current), [])
+  useEffect(() => () => {
+    window.clearTimeout(timer.current)
+    timer.current = undefined
+  }, [])
 
   async function persist(attempt: Attempt) {
     let failed = false
@@ -235,7 +238,7 @@ function MemoryRun({ setup, reset }: { setup: MemorySetup; reset: () => void }) 
     })
   }
 
-  function grade(known: boolean, heard: boolean, shownAt: number, answerWasShown: boolean) {
+  function grade(known: boolean, heard: boolean, shownAt: number, answerWasShown: boolean, pronunciation: Promise<boolean>) {
     const now = Date.now()
     if (item.kanaId) {
       const id = `${sessionId}:${round.number}:${shownPosition}`
@@ -261,16 +264,21 @@ function MemoryRun({ setup, reset }: { setup: MemorySetup; reset: () => void }) 
     const updated = markMemoryCard(round, known, shownPosition)
     setRound(updated)
     setFeedback(known ? 'known' : 'unknown')
-    timer.current = window.setTimeout(() => {
+    const transition = window.setTimeout(async () => {
+      await pronunciation
+      if (timer.current !== transition) return
+      timer.current = undefined
       setFeedback(null)
       const next = shownPosition + 1
       const justCompleted = round.position !== round.cards.length && updated.position === round.cards.length
       setShownPosition(justCompleted || next >= round.cards.length ? updated.position : next)
     }, answerWasShown ? 280 : 700)
+    timer.current = transition
   }
 
   function finish() {
     window.clearTimeout(timer.current)
+    timer.current = undefined
     setFeedback(null)
     end(true)
   }
@@ -576,7 +584,7 @@ export function MemorizePage() {
         <p className="muted">
           탭은 왼쪽이 ‘몰라요’, 오른쪽이 ‘알아요’예요.
           스와이프는 위·아래가 ‘몰라요’, 좌·우가 ‘알아요’예요.
-          응답하면 정답을 잠깐 보여준 뒤 다음 카드로 넘어가요.
+          응답하면 정답과 발음을 확인한 뒤 다음 카드로 넘어가요.
         </p>
         <div className="form-grid">
           <button type="submit" className="action primary" disabled={!canStart}>암기 시작</button>
