@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { vocabulary, vocabularyCategories, type VocabularyCategory } from './data/vocabulary'
-import { distinctAudioCards, markMemoryCard, memoryDeck, memoryPool, memoryReading, memorySwipe, memoryTap, parseVocabularyCategories, searchVocabulary, startMemoryRound } from './memorize'
+import { distinctAudioCards, markMemoryCard, memoryDeck, memoryPool, memoryReading, memorySpeechText, memorySwipe, memoryTap, parseVocabularyCategories, searchVocabulary, startMemoryRound } from './memorize'
 
 describe('암기 카드', () => {
+  it('私 카드는 한자 표기를 유지하면서 지정한 일본어 읽기를 재생한다', () => {
+    const word = memoryPool('vocabulary', 'audio', false, 'people').find(item => item.glyph === '私')!
+    expect(memoryReading(word)).toBe('와타시(watashi)')
+    expect(memorySpeechText(word)).toBe('わたし')
+    expect(memorySpeechText(searchVocabulary('home', '箸')[0])).toBe('箸')
+  })
   it('기본 가나를 중복 없이 요청한 수만큼 뽑고 음성의 동음 표기를 피한다', () => {
     const pool = memoryPool('hiragana', 'glyph', false)
     expect(pool).toHaveLength(46)

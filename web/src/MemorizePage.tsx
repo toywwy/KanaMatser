@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { vocabularyCategories, vocabularyGroups, type VocabularyCategory } from './data/vocabulary'
 import { saveAttempt, saveVocabularyAttempt, useVocabularyBookmarks } from './history'
 import {
-  distinctAudioCards, markMemoryCard, memoryDeck, memoryPool, memoryReading, memorySwipe, memoryTap, memoryTopics,
+  distinctAudioCards, markMemoryCard, memoryDeck, memoryPool, memoryReading, memorySpeechText, memorySwipe, memoryTap, memoryTopics,
   parseVocabularyCategories, searchVocabulary, startMemoryRound,
   type MemorizeSettings, type MemoryItem, type MemoryPrompt, type MemorySetup, type MemoryTopic,
 } from './memorize'
@@ -88,7 +88,7 @@ function MemoryCard({ item, topic, prompt, feedback, priorGrade, previous, next,
   function classify(known: boolean) {
     if (!canGrade || submitted.current) return
     submitted.current = true
-    grade(known, audioPrompt && heard, shownAt, shown, speech.play(item.glyph))
+    grade(known, audioPrompt && heard, shownAt, shown, speech.play(memorySpeechText(item)))
   }
 
   function pointerStart(event: PointerEvent<HTMLButtonElement>) {
@@ -169,7 +169,7 @@ function MemoryCard({ item, topic, prompt, feedback, priorGrade, previous, next,
             {showAudioButton && <button ref={audioButton} type="button" className="action memorize-audio-button"
               aria-label={speech.status === 'playing' ? '일본어 발음 재생 중' : '일본어 발음 듣기'}
               disabled={speech.status === 'playing' || feedback !== null} onClick={async () => {
-                if (await speech.play(item.glyph)) setHeard(true)
+                if (await speech.play(memorySpeechText(item))) setHeard(true)
               }}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
                 strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -405,6 +405,7 @@ function MemoryAutoplay({ setup, reset, referenceOpen }: { setup: MemorySetup; r
   const speech = useSpeech()
   const { autoplayDelaySeconds, showAutoplayAnswers, readVocabularyMeaning, loopAutoplay } = preferences
   const item = setup.deck[index]
+  const spokenText = memorySpeechText(item)
   const last = index === setup.deck.length - 1
   const play = useEffectEvent(speech.play)
   const stopSpeech = useEffectEvent(speech.stop)
@@ -417,12 +418,12 @@ function MemoryAutoplay({ setup, reset, referenceOpen }: { setup: MemorySetup; r
   useEffect(() => {
     if (referenceOpen || phase !== 'speaking') return
     let active = true
-    void Promise.resolve().then(() => active && play(item.glyph)).then(async played => {
+    void Promise.resolve().then(() => active && play(spokenText)).then(async played => {
       if (active && played) await playAnswer(item.meaning)
       if (active) setPhase(played ? 'waiting' : 'paused')
     })
     return () => { active = false }
-  }, [index, item.glyph, item.meaning, phase, referenceOpen])
+  }, [index, spokenText, item.meaning, phase, referenceOpen])
 
   useEffect(() => { if (referenceOpen) stopSpeech() }, [referenceOpen])
 
@@ -549,7 +550,7 @@ function VocabularyList({ prompt, start, close }: {
                 </button>
                 <button type="button" className="action vocabulary-audio" disabled={playing}
                   aria-label={`${item.glyph} ${playing ? '발음 재생 중' : '발음 듣기'}`}
-                  onClick={() => { setSpoken(item.id); void speech.play(item.glyph) }}>
+                  onClick={() => { setSpoken(item.id); void speech.play(memorySpeechText(item)) }}>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
                     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M11 5L6 9H3v6h3l5 4V5ZM15 9a4 4 0 0 1 0 6m2.8-8.8a8 8 0 0 1 0 11.6" />

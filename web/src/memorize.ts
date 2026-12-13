@@ -34,6 +34,7 @@ export interface MemoryItem {
   example: StudyExample
   kanaId?: string
   phoneticKey?: string
+  speechText?: string
 }
 
 export interface MemorySetup {
@@ -119,6 +120,7 @@ export function memoryPool(
 }
 
 export const memoryReading = (item: MemoryItem) => `${item.korean}(${item.romaji})`
+export const memorySpeechText = (item: MemoryItem) => item.speechText ?? item.glyph
 export const memoryDeck = (pool: readonly MemoryItem[], count: number, randomized = true) =>
   (randomized ? shuffle(pool) : pool).slice(0, count)
 
