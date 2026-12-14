@@ -8,6 +8,7 @@ import {
   type MemorizeSettings, type MemoryItem, type MemoryPrompt, type MemorySetup, type MemoryTopic,
 } from './memorize'
 import { useSpeech } from './speech'
+import { isAndroid, useAndroidAutoplay, useScreenOn } from './autoplayPlatform'
 import { usePreferences } from './preferences'
 import { PitchAccent } from './PitchAccent'
 import type { Attempt } from './study'
@@ -400,37 +401,61 @@ function AutoplayCard({ item, prompt, topic, alwaysShow }: {
 
 function MemoryAutoplay({ setup, reset, referenceOpen }: { setup: MemorySetup; reset: () => void; referenceOpen: boolean }) {
   const [preferences, updatePreferences] = usePreferences()
-  const [index, setIndex] = useState(0)
-  const [phase, setPhase] = useState<'speaking' | 'waiting' | 'paused' | 'complete'>('speaking')
+  const [webIndex, setIndex] = useState(0)
+  const [webPhase, setPhase] = useState<'speaking' | 'waiting' | 'paused' | 'complete'>('speaking')
   const speech = useSpeech()
   const { autoplayDelaySeconds, showAutoplayAnswers, readVocabularyMeaning, loopAutoplay } = preferences
+  const background = isAndroid && preferences.backgroundAutoplay
+  const readMeaning = setup.topic === 'vocabulary' ? readVocabularyMeaning : showAutoplayAnswers
+  const options = useMemo(() => ({
+    delayMs: autoplayDelaySeconds * 1000, rate: preferences.rate, voice: preferences.voice, readMeaning, loop: loopAutoplay,
+  }), [autoplayDelaySeconds, preferences.rate, preferences.voice, readMeaning, loopAutoplay])
+  const recordings = useMemo(() => setup.deck.map(card => ({
+    glyph: card.glyph, spoken: memorySpeechText(card), meaning: spokenMeaning(card.meaning ?? ''),
+  })), [setup.deck])
+  const { state: android, control } = useAndroidAutoplay(background, recordings, options)
+  const index = background ? android.index : webIndex
+  const phase = background ? (android.phase === 'stopped' ? 'complete' : android.phase) : webPhase
+  const error = background ? android.error : speech.error
   const item = setup.deck[index]
   const spokenText = memorySpeechText(item)
   const last = index === setup.deck.length - 1
   const play = useEffectEvent(speech.play)
   const stopSpeech = useEffectEvent(speech.stop)
   const playAnswer = useEffectEvent(async (meaning?: string) => {
-    const readMeaning = setup.topic === 'vocabulary' ? readVocabularyMeaning : showAutoplayAnswers
     if (!readMeaning || !meaning) return
     const aloud = spokenMeaning(meaning)
     if (aloud) await speech.play(aloud, 'ko-KR')
   })
   const playing = phase === 'speaking' || phase === 'waiting'
+  const pauseForReference = useRef(false)
+  const controlReference = useEffectEvent(control)
+  useScreenOn(preferences.keepAutoplayScreenOn && playing && !referenceOpen)
 
   useEffect(() => {
-    if (referenceOpen || phase !== 'speaking') return
+    if (background || referenceOpen || phase !== 'speaking') return
     let active = true
     void Promise.resolve().then(() => active && play(spokenText)).then(async played => {
       if (active && played) await playAnswer(item.meaning)
       if (active) setPhase(played ? 'waiting' : 'paused')
     })
     return () => { active = false }
-  }, [index, spokenText, item.meaning, phase, referenceOpen])
-
-  useEffect(() => { if (referenceOpen) stopSpeech() }, [referenceOpen])
+  }, [background, index, spokenText, item.meaning, phase, referenceOpen])
 
   useEffect(() => {
-    if (referenceOpen || phase !== 'waiting') return
+    if (!background) {
+      if (referenceOpen) stopSpeech()
+    } else if (referenceOpen && playing && !pauseForReference.current) {
+      pauseForReference.current = true
+      controlReference('pause')
+    } else if (!referenceOpen && pauseForReference.current) {
+      pauseForReference.current = false
+      controlReference('play')
+    }
+  }, [background, playing, referenceOpen])
+
+  useEffect(() => {
+    if (background || referenceOpen || phase !== 'waiting') return
     const timer = window.setTimeout(() => {
       if (last && !loopAutoplay) setPhase('complete')
       else {
@@ -439,15 +464,17 @@ function MemoryAutoplay({ setup, reset, referenceOpen }: { setup: MemorySetup; r
       }
     }, autoplayDelaySeconds * 1000)
     return () => window.clearTimeout(timer)
-  }, [autoplayDelaySeconds, index, last, loopAutoplay, phase, referenceOpen])
+  }, [autoplayDelaySeconds, background, index, last, loopAutoplay, phase, referenceOpen])
 
   function move(delta: number) {
+    if (background) { control(delta < 0 ? 'previous' : 'next'); return }
     speech.stop()
     setPhase(playing ? 'speaking' : 'paused')
     setIndex(index + delta)
   }
 
   function togglePlayback() {
+    if (background) { control(playing ? 'pause' : 'play'); return }
     if (playing) {
       speech.stop()
       setPhase('paused')
@@ -461,13 +488,13 @@ function MemoryAutoplay({ setup, reset, referenceOpen }: { setup: MemorySetup; r
     <header className="page-intro">
       <h1>{memoryTopics[setup.topic]} 자동 재생</h1>
       <p role="status">{index + 1} / {setup.deck.length} · {phase === 'complete' ? '재생 완료'
-        : phase === 'paused' ? '일시정지' : speech.status === 'playing' ? '발음 재생 중' : '자동 재생 중'}</p>
+        : phase === 'paused' ? '일시정지' : phase === 'speaking' ? '발음 재생 중' : '자동 재생 중'}</p>
     </header>
     <div className="memorize-play">
       <div className="memorize-scroll">
         <AutoplayCard key={item.id} item={item} prompt={setup.prompt} topic={setup.topic} alwaysShow={showAutoplayAnswers} />
       </div>
-      {speech.error && <p role="alert">{speech.error}</p>}
+      {error && <p role="alert">{error}</p>}
       <div className="memorize-controls" role="group" aria-label="자동 재생 조작">
         <button type="button" className="action" onClick={() => move(-1)} disabled={index === 0}>← 이전 카드</button>
         <button type="button" className="action" onClick={() => move(1)} disabled={last}>다음 카드 →</button>
@@ -477,7 +504,7 @@ function MemoryAutoplay({ setup, reset, referenceOpen }: { setup: MemorySetup; r
           </select>
         </label>
         <button type="button" className="action primary" onClick={togglePlayback}>
-          {playing ? '일시정지' : phase === 'complete' ? '처음부터 재생' : speech.error ? '재생 다시 시도' : '재생 계속'}
+          {playing ? '일시정지' : error ? '재생 다시 시도' : phase === 'complete' ? '처음부터 재생' : '재생 계속'}
         </button>
         <button type="button" className="action" onClick={reset}>여기서 마치기</button>
         <button type="button" className="action memorize-toggle" role="switch" aria-checked={showAutoplayAnswers}
@@ -668,6 +695,14 @@ export function MemorizePage({ referenceOpen = false }: { referenceOpen?: boolea
           onClick={() => updatePreferences({ loopAutoplay: !preferences.loopAutoplay })}>
           반복 재생 <span className="memorize-toggle-track" aria-hidden="true" />
         </button>
+        <button type="button" className="action memorize-toggle" role="switch" aria-checked={preferences.keepAutoplayScreenOn}
+          onClick={() => updatePreferences({ keepAutoplayScreenOn: !preferences.keepAutoplayScreenOn })}>
+          자동 재생 중 화면 유지 <span className="memorize-toggle-track" aria-hidden="true" />
+        </button>
+        {isAndroid && <button type="button" className="action memorize-toggle" role="switch" aria-checked={preferences.backgroundAutoplay}
+          onClick={() => updatePreferences({ backgroundAutoplay: !preferences.backgroundAutoplay })}>
+          백그라운드 재생 <span className="memorize-toggle-track" aria-hidden="true" />
+        </button>}
         <div className="form-grid">
           <button type="submit" className="action primary" disabled={!canStart}>암기 시작</button>
           <button type="button" className="action" disabled={!canStart} onClick={() => start(true)}>자동 재생 시작</button>
