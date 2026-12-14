@@ -267,6 +267,10 @@ legend { padding-inline: .25rem; font-weight: 750; }
 .extra-grid .kana-cell { border: 1px solid var(--line); background: var(--paper); }
 .extra-grid .kana-cell:hover { background: var(--sage-light); }
 .extra-grid .kana-glyph { font-size: clamp(1.2rem, 5.2vw, 1.75rem); }
+.yoon-chart { display: grid; gap: .85rem; margin-top: .85rem; }
+.yoon-chart :is(h2, h3) { color: var(--sage); font-size: .95rem; font-weight: 750; }
+.yoon-table tbody th { font-size: 1rem; }
+.yoon-table .kana-glyph { font-size: clamp(1.3rem, 5.8vw, 1.9rem); }
 .kana-dialog {
   position: fixed;
   inset: 0;

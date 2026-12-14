@@ -1,7 +1,7 @@
 import { kana, type Kana, type Script } from './kana'
 
 export const categories = {
-  basic: '기본 문자',
+  basic: '청음',
   dakuten: '탁음',
   handakuten: '반탁음',
   yoon: '요음',
@@ -68,6 +68,23 @@ export const extendedKana = [...extrasFor('hiragana'), ...extrasFor('katakana')]
 export const allKana = [...kana, ...extendedKana]
 export const kanaById = new Map(allKana.map(entry => [entry.id, entry]))
 export const practiceKana = allKana.filter(entry => entry.category !== 'sokuon' && entry.category !== 'long-vowel')
+
+const yoonStems = [
+  ['청음', 'きしちにひみり'],
+  ['탁음', 'ぎじび'],
+  ['반탁음', 'ぴ'],
+] as const
+
+export function yoonChartGroups(script: Script) {
+  const characters = extendedKana.filter(entry => entry.script === script && entry.category === 'yoon')
+  return yoonStems.map(([label, stems]) => ({
+    label,
+    rows: [...glyphFor(stems, script)].map(stem => ({
+      stem,
+      characters: characters.filter(entry => entry.glyph.startsWith(stem)),
+    })),
+  }))
+}
 
 export const similarGroups = [
   ['h-nu', 'h-me', 'h-ne'], ['h-sa', 'h-ki', 'h-chi'], ['h-re', 'h-wa', 'h-ne'],

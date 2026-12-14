@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { allKana, categories, similarGroups } from './data/extended'
+import { allKana, categories, similarGroups, yoonChartGroups } from './data/extended'
 import { kana, rowOrder, scripts, vowels, type Kana, type Row, type Script } from './data/kana'
 import { usePreferences } from './preferences'
 import { useSpeech } from './speech'
@@ -55,6 +55,29 @@ function KanaTile({ entry, show }: { entry: Kana; show: (entry: Kana) => void })
       <Reading entry={entry} />
     </button>
   )
+}
+
+function YoonChart({ script, show, heading: Heading }: {
+  script: Script
+  show: (entry: Kana) => void
+  heading: 'h2' | 'h3'
+}) {
+  const id = useId()
+  return <div className="yoon-chart">
+    {yoonChartGroups(script).map(({ label, rows }) => {
+      const headingId = `${id}-${label}`
+      return <section key={label} aria-labelledby={headingId}>
+        <Heading id={headingId}>{label}</Heading>
+        <table className="kana-table yoon-table" aria-labelledby={headingId}>
+          <colgroup><col className="row-column" /><col span={3} /></colgroup>
+          <tbody>{rows.map(({ stem, characters }) => <tr key={stem}>
+            <th scope="row" lang="ja">{stem}</th>
+            {characters.map(entry => <td key={entry.id}><KanaTile entry={entry} show={show} /></td>)}
+          </tr>)}</tbody>
+        </table>
+      </section>
+    })}
+  </div>
 }
 
 export function KanaChart() {
@@ -122,7 +145,7 @@ function Chart({ script, changeScript, reference = false }: {
       </div>
       <p className="sr-only" role="status">{label} {categories[category]} {characters.length}자</p>
       {category === 'basic' ? (
-        <table className="kana-table" aria-label={`${label} 기본 문자표`} aria-describedby={noteId}>
+        <table className="kana-table" aria-label={`${label} 청음 문자표`} aria-describedby={noteId}>
           <colgroup><col className="row-column" /><col span={5} /></colgroup>
           <thead><tr><th scope="col">행</th>{vowels.map(vowel => <th scope="col" key={vowel}>{vowel}</th>)}</tr></thead>
           <tbody>
@@ -140,6 +163,8 @@ function Chart({ script, changeScript, reference = false }: {
             })}
           </tbody>
         </table>
+      ) : category === 'yoon' ? (
+        <YoonChart script={script} show={select} heading={reference ? 'h3' : 'h2'} />
       ) : (
         <div className="extra-grid">{characters.map(entry => <KanaTile key={entry.id} entry={entry} show={select} />)}</div>
       )}
