@@ -13,8 +13,8 @@ android {
     defaultConfig {
         applicationId "com.kanamaster.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 34
-        versionName "1.1.12"
+        versionCode 35
+        versionName "1.1.13"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
