@@ -143,7 +143,7 @@ export function App() {
           </Link>
           <Link className="particle-shortcut" to="/particles" aria-label="회화 조사" aria-haspopup="dialog"
             aria-current={pathname === '/particles' ? 'page' : undefined} replace={pathname === '/particles'}
-            state={pathname === '/particles' ? undefined : { particleReference: true, background: page }}>조사</Link>
+            state={pathname === '/particles' ? undefined : { particleReference: true, background: page }}><span lang="ja">助詞</span></Link>
         </nav>
       </header>
       <main id="main" tabIndex={-1} className="app-main flex-1">
