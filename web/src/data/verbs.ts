@@ -80,6 +80,7 @@ interface Question {
   reading?: string
   choices: string[]
   answer: string
+  promptSpoken: string
   spoken: string
   note: string
 }
@@ -125,13 +126,13 @@ export function makeVerbQuestions(mode: VerbMode): Question[] {
     const noun = subject === 'living' ? '사람·동물' : '물건'
     return { prompt: meaning + ' · ' + verbFormLabels[form], text,
       choices: shuffle([answer, forms[oppositePolarity[form]], forms[oppositeRegister[form]], other[form]]),
-      answer, spoken: reading + answer + '。', note: noun + '에는 ' + forms.dictionary + '를 써요. ' + verbFormLabels[form] + '은 ' + answer + '예요.' }
+      answer, promptSpoken: reading, spoken: reading + answer + '。', note: noun + '에는 ' + forms.dictionary + '를 써요. ' + verbFormLabels[form] + '은 ' + answer + '예요.' }
   })
 
   if (mode === 'groups') return shuffle(practiceVerbs).map(({ group, meaning, forms }) => ({
     prompt: meaning + ' · 몇 그룹인가요?',
     text: forms.dictionary[0], reading: forms.dictionary[1],
-    choices: ['1그룹', '2그룹', '3그룹'], answer: group + '그룹', spoken: forms.dictionary[1], note: classificationNote(group, forms.dictionary[1]),
+    choices: ['1그룹', '2그룹', '3그룹'], answer: group + '그룹', promptSpoken: forms.dictionary[1], spoken: forms.dictionary[1], note: classificationNote(group, forms.dictionary[1]),
   }))
 
   const verbs = practiceVerbs.filter(verb => verb.group === groupByMode[mode])
@@ -139,6 +140,6 @@ export function makeVerbQuestions(mode: VerbMode): Question[] {
     prompt: meaning + ' · ' + verbFormLabels[form] + '으로 바꾸기',
     text: forms.dictionary[0], reading: forms.dictionary[1],
     choices: shuffle(Object.values(forms).map(([text]) => text)), answer: forms[form][0],
-    spoken: forms[form][1], note: groupNotes[group],
+    promptSpoken: forms.dictionary[1], spoken: forms[form][1], note: groupNotes[group],
   }))))
 }

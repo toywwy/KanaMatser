@@ -728,6 +728,7 @@ summary { min-height: 44px; align-content: center; cursor: pointer; font-weight:
 .verb-table :is(th, td) { text-align: start; padding: .4rem .2rem; border-bottom: 1px solid var(--line); }
 .verb-table td small { margin-inline-start: .45rem; color: var(--muted); }
 .verb-sample p[lang="ja"] { margin-top: .45rem; }
+.verb-question-header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .verb-prompt { display: grid; gap: .35rem; }
 .verb-prompt strong { font-size: clamp(1.4rem, 6vw, 2.1rem); overflow-wrap: anywhere; }
 .verb-choices .action { overflow-wrap: anywhere; }

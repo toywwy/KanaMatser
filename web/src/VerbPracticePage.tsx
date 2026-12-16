@@ -136,7 +136,10 @@ function VerbQuiz({ mode }: { mode: VerbMode }) {
   </div>
 
   return <div className="surface stack verb-question">
-    <p className="muted" role="status">{index + 1} / {questions.length} · 정답 {correct}개</p>
+    <div className="verb-question-header">
+      <p className="muted" role="status">{index + 1} / {questions.length} · 정답 {correct}개</p>
+      <button type="button" className="action" onClick={() => void speech.play(question.promptSpoken)}>문제 듣기</button>
+    </div>
     <div className="verb-prompt">
       <p>{question.prompt}</p>
       <strong lang="ja">{question.text}</strong>
@@ -151,12 +154,12 @@ function VerbQuiz({ mode }: { mode: VerbMode }) {
           if (choice === question.answer) setCorrect(correct + 1)
         }}>{choice}</button>)}
     </div>
+    {speech.error && <p role="alert">{speech.error}</p>}
     {selected !== undefined && <div className="stack">
       <div role="status">
         <strong>{selected === question.answer ? '맞았어요.' : <>정답은 <span lang={mode === 'groups' ? 'ko' : 'ja'}>{question.answer}</span>예요.</>}</strong>
         <p className="muted">{question.note}</p>
       </div>
-      {speech.error && <p role="alert">{speech.error}</p>}
       <div className="action-row">
         <button type="button" className="action" onClick={() => void speech.play(question.spoken)}>발음 듣기</button>
         <button type="button" className="action primary" onClick={() => {

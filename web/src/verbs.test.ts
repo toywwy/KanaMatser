@@ -59,6 +59,18 @@ describe('동사 연습', () => {
     expect(questions.every(({ answer, spoken }) => spoken.endsWith(answer + '。'))).toBe(true)
   })
 
+  it('문제 음성은 기본형이나 빈칸 앞까지만 읽고 정답은 별도로 읽는다', () => {
+    const groupQuestion = makeVerbQuestions('groups').find(question => question.text === '来る')!
+    expect(groupQuestion.promptSpoken).toBe('くる')
+    const conjugation = makeVerbQuestions('group3').find(question => question.answer === '来ません')!
+    expect(conjugation).toMatchObject({ text: '来る', promptSpoken: 'くる', spoken: 'きません' })
+    const presence = makeVerbQuestions('presence')
+    expect(presence.find(question => question.text === '公園に犬が＿＿。')).toMatchObject({
+      promptSpoken: 'こうえんにいぬが', spoken: 'こうえんにいぬがいる。',
+    })
+    expect(presence.every(question => question.spoken === question.promptSpoken + question.answer + '。')).toBe(true)
+  })
+
   it('모든 연습에서 정답 보기는 한 개이고 해당 그룹만 출제한다', () => {
     const modes: VerbMode[] = ['groups', 'group1', 'group2', 'group3', 'presence']
     for (const mode of modes) {
