@@ -5,7 +5,10 @@ function labelFor(drop: number) {
 }
 
 export function PitchAccent({ glyph, romaji, reading }: { glyph: string; romaji: string; reading?: string }) {
-  const groups = pitchAccentFor(glyph, romaji)
+  const groups = pitchAccentFor(glyph, romaji)?.map(group => ({
+    ...group,
+    reading: group.reading.replace(/[ァ-ヶ]/gu, kana => String.fromCharCode(kana.charCodeAt(0) - 0x60)),
+  }))
   const chartReading = groups?.map(group => group.reading).join('')
   const kana = reading && reading !== glyph && reading !== chartReading
     ? <span className="pitch-reading" lang="ja">{reading}</span>

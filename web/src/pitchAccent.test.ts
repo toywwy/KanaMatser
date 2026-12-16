@@ -20,6 +20,30 @@ describe('일본어 높낮이', () => {
       expect(rendered).not.toContain('data-tone')
     }
   })
+  it('모든 단어와 문장 카드의 높낮이 그림에 히라가나를 쓰고 박과 내림을 유지한다', () => {
+    const cards = [...vocabulary, ...memoryPool('words', 'glyph', false), ...memoryPool('sentences', 'glyph', false)]
+    expect(cards).toHaveLength(240)
+    for (const { glyph, romaji, kana } of cards) {
+      const groups = pitchAccentFor(glyph, romaji)
+      const html = renderToStaticMarkup(createElement(PitchAccent, { glyph, romaji, reading: kana }))
+      const patterns = Array.from(html.matchAll(/class="pitch-pattern" role="img"/gu))
+      const rendered = Array.from(html.matchAll(/data-tone="(high|low)" data-connect="(true|false)" lang="ja" aria-hidden="true">([^<]+)/gu),
+        ([, tone, connects, mora]) => ({ tone, connects, mora }))
+      const expected = (groups ?? []).flatMap(({ reading, drops }) => pitchContour(reading, drops[0]))
+      expect(patterns, glyph).toHaveLength(groups?.length ?? 0)
+      expect(rendered, glyph).toHaveLength(expected.length)
+      for (const [index, unit] of rendered.entries()) {
+        expect(unit.mora, glyph).toMatch(/^[ぁ-ゖー]+$/u)
+        expect(unit.mora, glyph).toBe(expected[index].mora.replace(/[ァ-ヶ]/gu, char => String.fromCharCode(char.charCodeAt(0) - 0x60)))
+        expect(unit.tone, glyph).toBe(expected[index].high ? 'high' : 'low')
+        expect(unit.connects, glyph).toBe(String(expected[index].connects))
+      }
+    }
+    const san = renderToStaticMarkup(createElement(PitchAccent, { glyph: '三', romaji: 'san', reading: 'さん' }))
+    expect(san).toContain('aria-label="さ 높음, ん 낮음"')
+    expect(san).not.toContain('pitch-reading')
+  })
+
   it('요음은 앞 글자와 함께, 촉음과 장음 부호는 한 박씩 표시한다', () => {
     expect(pitchMoras('がっこう')).toEqual(['が', 'っ', 'こ', 'う'])
     expect(pitchMoras('きょう')).toEqual(['きょ', 'う'])
