@@ -346,7 +346,7 @@ const retired: Partial<Record<VocabularyCategory, WordEntry[]>> = {
 function wordFromEntry(category: VocabularyCategory, entry: WordEntry) {
   const [number, glyph, kana, korean, romaji, meaning, japanese, translation, speakReading] = entry
   return { id: `vocab-${category}-${number}`, category, glyph, kana, korean, romaji, meaning,
-    speechText: speakReading ? kana : undefined,
+    speechText: speakReading || category === 'numbers' ? kana : undefined,
     example: { japanese, korean: translation } }
 }
 

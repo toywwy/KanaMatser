@@ -21,6 +21,17 @@ describe('암기 카드', () => {
     expect(memorySpeechText(word)).toBe('わたし')
     expect(memorySpeechText(searchVocabulary('home', '箸')[0])).toBe('箸')
   })
+  it('숫자·수량 18개를 카드에 적힌 가나 읽기로 재생한다', () => {
+    const cards = memoryPool('vocabulary', 'glyph', false, 'numbers')
+    expect(cards.map(memorySpeechText)).toEqual([
+      'いち', 'に', 'さん', 'よん', 'ご', 'ろく', 'なな', 'はち', 'きゅう', 'じゅう',
+      'ひゃく', 'せん', 'まん', 'ひとつ', 'ふたつ', 'みっつ', 'よっつ', 'いくつ',
+    ])
+    expect(cards.map(card => card.glyph)).toEqual([
+      '一', '二', '三', '四', '五', '六', '七', '八', '九', '十',
+      '百', '千', '万', '一つ', '二つ', '三つ', '四つ', 'いくつ',
+    ])
+  })
   it('기본 가나를 중복 없이 요청한 수만큼 뽑고 음성의 동음 표기를 피한다', () => {
     const pool = memoryPool('hiragana', 'glyph', false)
     expect(pool).toHaveLength(46)
