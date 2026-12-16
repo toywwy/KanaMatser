@@ -3,13 +3,16 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { vocabularyCategories, vocabularyGroups, type VocabularyCategory } from './data/vocabulary'
 import { saveAttempt, saveVocabularyAttempt, useVocabularyBookmarks } from './history'
 import {
-  distinctAudioCards, markMemoryCard, memoryDeck, memoryPool, memoryReading, memorySpeechText, memorySwipe, memoryTap, memoryTopics,
+  countingMemoryPool, distinctAudioCards, markMemoryCard, memoryDeck, memoryPool, memoryReading, memorySpeechText, memorySwipe, memoryTap, memoryTopics,
   parseVocabularyCategories, searchVocabulary, spokenMeaning, startMemoryRound,
   type MemorizeSettings, type MemoryItem, type MemoryPrompt, type MemorySetup, type MemoryTopic,
 } from './memorize'
 import { useSpeech } from './speech'
 import { isAndroid, useAndroidAutoplay, useAudioOutputDisconnect, useScreenOn } from './autoplayPlatform'
 import { usePreferences } from './preferences'
+import { CountingCatalog } from './CountingCatalog'
+import { countingLessons } from './data/counting'
+import { ExampleLine } from './ExampleLine'
 import { PitchAccent } from './PitchAccent'
 import type { Attempt } from './study'
 import { VocabularyCategoryPicker } from './VocabularyCategoryPicker'
@@ -19,28 +22,14 @@ import { vocabularyById, type VocabularyAttempt, type VocabularyMark } from './v
 const isKanaTopic = (topic: MemoryTopic) => topic === 'hiragana' || topic === 'katakana'
 type MemoryFeedback = 'known' | 'unknown'
 
-function ExampleLine({ text, highlight, showReading }: { text: string; highlight?: string; showReading: boolean }) {
-  function mark(value: string) {
-    if (!highlight) return value
-    return value.split(highlight).flatMap((part, index) =>
-      index === 0 ? [part] : [<mark key={index}>{highlight}</mark>, part],
-    )
-  }
-  return <p lang="ja">{text.split(/(\{[^{}|]+\|[^{}|]+\})/g).map((part, index) => {
-    const ruby = part.match(/^\{([^{}|]+)\|([^{}|]+)\}$/)
-    return ruby ? <ruby key={index}>{mark(ruby[1])}{showReading && <rt>{mark(ruby[2])}</rt>}</ruby>
-      : <span key={index}>{mark(part)}</span>
-  })}</p>
-}
-
-function CardExample({ item, prompt, shown, showReading = shown }: {
-  item: MemoryItem; prompt: MemoryPrompt; shown: boolean; showReading?: boolean
+function CardExample({ item, prompt, shown, showReading = shown, heading = '예문' }: {
+  item: MemoryItem; prompt: MemoryPrompt; shown: boolean; showReading?: boolean; heading?: string
 }) {
   const japanese = <ExampleLine text={item.example.japanese}
     highlight={item.kanaId ? item.glyph : undefined} showReading={showReading} />
   const korean = <p className="muted" lang="ko">{item.example.korean}</p>
-  return <aside className="surface memorize-example" aria-label="예문">
-    <h2>예문</h2>
+  return <aside className="surface memorize-example" aria-label={heading}>
+    <h2>{heading}</h2>
     {prompt === 'glyph' ? <>{japanese}{shown && korean}</> : <>{korean}{shown && japanese}</>}
   </aside>
 }
@@ -166,6 +155,7 @@ function MemoryCard({ item, topic, prompt, feedback, priorGrade, previous, next,
                 <strong lang={displayJapanese ? 'ja' : 'ko'}>{cardText}</strong>
                 {shown && !item.kanaId && <PitchAccent glyph={item.glyph} romaji={item.romaji} reading={item.kana} />}
                 <span className="exercise-answer">{shown ? memoryReading(item) : ready ? '가운데를 눌러 정답 보기' : '오른쪽 위 버튼으로 발음 듣기'}</span>
+                {shown && !!item.alternateReadings?.length && <small lang="ja">{item.alternateReadings.join('・')}</small>}
                 {shown && item.meaning && <span>{item.meaning}</span>}
               </span>
             </button>
@@ -189,7 +179,7 @@ function MemoryCard({ item, topic, prompt, feedback, priorGrade, previous, next,
               글자로 보고 계속
             </button>}
           </div>}
-          <CardExample item={item} prompt={prompt} shown={shown} />
+          <CardExample item={item} prompt={prompt} shown={shown} heading={topic === 'counting' ? '단원 예문' : undefined} />
         </div>
       </div>
       <div className="memorize-controls" role="group" aria-label="암기 카드 조작">
@@ -393,11 +383,12 @@ function AutoplayCard({ item, prompt, topic, alwaysShow }: {
         {shown ? <>
           {!item.kanaId && <PitchAccent glyph={item.glyph} romaji={item.romaji} reading={item.kana} />}
           <span className="exercise-answer">{memoryReading(item)}</span>
+          {!!item.alternateReadings?.length && <small lang="ja">{item.alternateReadings.join('・')}</small>}
           {item.meaning && <span>{item.meaning}</span>}
         </> : <span className="exercise-answer">눌러서 정답 보기</span>}
       </span>
     </button>
-    <CardExample item={item} prompt={prompt} shown={shown} />
+    <CardExample item={item} prompt={prompt} shown={shown} heading={topic === 'counting' ? '단원 예문' : undefined} />
   </div>
 }
 
@@ -408,7 +399,7 @@ function MemoryAutoplay({ setup, reset, referenceOpen }: { setup: MemorySetup; r
   const speech = useSpeech()
   const { autoplayDelaySeconds, showAutoplayAnswers, readVocabularyMeaning, loopAutoplay } = preferences
   const background = isAndroid && preferences.backgroundAutoplay
-  const readMeaning = setup.topic === 'vocabulary' ? readVocabularyMeaning : showAutoplayAnswers
+  const readMeaning = setup.topic === 'vocabulary' || setup.topic === 'counting' ? readVocabularyMeaning : showAutoplayAnswers
   const options = useMemo(() => ({
     delayMs: autoplayDelaySeconds * 1000, rate: preferences.rate, voice: preferences.voice, readMeaning, loop: loopAutoplay,
   }), [autoplayDelaySeconds, preferences.rate, preferences.voice, readMeaning, loopAutoplay])
@@ -632,12 +623,15 @@ export function MemorizePage({ referenceOpen = false }: { referenceOpen?: boolea
   const navigate = useNavigate()
   const state = location.state as { memorySetup?: MemorySetup; fromSetup?: boolean } | null
   const setup = state?.memorySetup
-  const showingList = new URLSearchParams(location.search).get('view') === 'vocabulary'
-  const { topic, prompt, extended, category, count, vocabularyCount } = preferences.memorizeSetup
+  const params = new URLSearchParams(location.search)
+  const view = params.get('view')
+  const showingList = view === 'vocabulary'
+  const { topic, prompt, extended, category, count, vocabularyCount, countingCount, countingLesson } = preferences.memorizeSetup
   const categories = parseVocabularyCategories(category)
   const isVocabulary = topic === 'vocabulary'
-  const pool = useMemo(() => memoryPool(topic, prompt, extended, category), [topic, prompt, extended, category])
-  const currentCount = isVocabulary ? vocabularyCount ?? String(pool.length) : count
+  const isCounting = topic === 'counting'
+  const pool = useMemo(() => memoryPool(topic, prompt, extended, category, countingLesson), [topic, prompt, extended, category, countingLesson])
+  const currentCount = isCounting ? countingCount ?? String(pool.length) : isVocabulary ? vocabularyCount ?? String(pool.length) : count
   const selected = currentCount === '' ? '' : Math.min(Number(currentCount), pool.length)
   const canStart = typeof selected === 'number' && Number.isInteger(selected) && selected > 0
   const isKana = isKanaTopic(topic)
@@ -647,7 +641,7 @@ export function MemorizePage({ referenceOpen = false }: { referenceOpen?: boolea
   }
 
   function updateCount(value: string) {
-    updateSetup(isVocabulary ? { vocabularyCount: value } : { count: value })
+    updateSetup(isCounting ? { countingCount: value } : isVocabulary ? { vocabularyCount: value } : { count: value })
   }
 
   function start(autoplay = false) {
@@ -664,6 +658,15 @@ export function MemorizePage({ referenceOpen = false }: { referenceOpen?: boolea
     const reset = () => void navigate(-1)
     return setup.autoplay ? <MemoryAutoplay key={location.key} setup={setup} reset={reset} referenceOpen={referenceOpen} />
       : <MemoryRun key={location.key} setup={setup} reset={reset} referenceOpen={referenceOpen} />
+  }
+  if (view === 'counting') {
+    return <CountingCatalog
+      start={(lesson, autoplay) => {
+        const cards = countingMemoryPool(lesson, prompt)
+        const deck = memoryDeck(cards, cards.length, preferences.shuffleMemorizeCards)
+        const memorySetup: MemorySetup = { topic: 'counting', prompt, deck, autoplay }
+        void navigate('?session=1', { state: { memorySetup } })
+      }} />
   }
   if (showingList) {
     return <VocabularyList prompt={prompt}
@@ -688,6 +691,14 @@ export function MemorizePage({ referenceOpen = false }: { referenceOpen?: boolea
           </select></label>
           {isVocabulary && <VocabularyCategoryPicker categories={categories}
             update={selected => updateSetup({ category: selected, vocabularyCount: undefined })} />}
+          {isCounting && <label>조수사·숫자 단원<select value={countingLesson ?? ''}
+            onChange={event => updateSetup({ countingLesson: event.target.value || undefined, countingCount: undefined })}>
+            <option value="">전체 단원</option>
+            <optgroup label="조수사">{countingLessons.filter(lesson => lesson.group === 'counter').map(lesson =>
+              <option value={lesson.id} key={lesson.id}>{lesson.unit} · {lesson.title}</option>)}</optgroup>
+            <optgroup label="숫자·시간">{countingLessons.filter(lesson => lesson.group === 'time').map(lesson =>
+              <option value={lesson.id} key={lesson.id}>{lesson.unit} · {lesson.title}</option>)}</optgroup>
+          </select></label>}
           <label>카드 앞면<select value={prompt} onChange={event => updateSetup({ prompt: event.target.value as MemoryPrompt })}>
             <option value="glyph">글자 보기</option>
             <option value="audio">소리 듣기</option>
@@ -712,7 +723,7 @@ export function MemorizePage({ referenceOpen = false }: { referenceOpen?: boolea
           스와이프는 위·아래가 ‘몰라요’, 좌·우가 ‘알아요’예요.
           응답하면 정답과 발음을 확인한 뒤 다음 카드로 넘어가요.
         </p>
-        {isVocabulary && <button type="button" className="action memorize-toggle" role="switch"
+        {(isVocabulary || isCounting) && <button type="button" className="action memorize-toggle" role="switch"
           aria-checked={preferences.readVocabularyMeaning}
           onClick={() => updatePreferences({ readVocabularyMeaning: !preferences.readVocabularyMeaning })}>
           한국어 뜻 읽기 <span className="memorize-toggle-track" aria-hidden="true" />
@@ -733,6 +744,7 @@ export function MemorizePage({ referenceOpen = false }: { referenceOpen?: boolea
           <button type="submit" className="action primary" disabled={!canStart}>암기 시작</button>
           <button type="button" className="action" disabled={!canStart} onClick={() => start(true)}>자동 재생 시작</button>
         </div>
+        {isCounting && <Link className="action" to={countingLesson ? { search: '?view=counting&lesson=' + encodeURIComponent(countingLesson) } : '?view=counting'}>조수사 읽기표</Link>}
         {isVocabulary && <button type="button" className="action" onClick={() => {
           const params = new URLSearchParams({ view: 'vocabulary', category: categories.join(',') })
           void navigate(`?${params}`, { state: { fromSetup: true } })

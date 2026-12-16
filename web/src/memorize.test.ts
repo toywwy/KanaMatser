@@ -1,11 +1,37 @@
 import { describe, expect, it } from 'vitest'
+import { countingLessons } from './data/counting'
 import { retiredVocabulary, vocabulary, vocabularyCategories, type VocabularyCategory } from './data/vocabulary'
 import {
-  distinctAudioCards, markMemoryCard, memoryDeck, memoryPool, memoryReading, memorySpeechText, memorySwipe, memoryTap,
+  countingMemoryPool, distinctAudioCards, markMemoryCard, memoryDeck, memoryPool, memoryReading, memorySpeechText, memorySwipe, memoryTap,
   parseVocabularyCategories, searchVocabulary, spokenMeaning, startMemoryRound,
 } from './memorize'
 
 describe('암기 카드', () => {
+  it('조수사 도감 28개 단원의 392개 읽기를 암기 카드로 제공한다', () => {
+    expect(countingLessons.filter(lesson => lesson.group === 'counter')).toHaveLength(17)
+    expect(countingLessons.filter(lesson => lesson.group === 'time')).toHaveLength(11)
+    const deck = countingMemoryPool(undefined, 'glyph')
+    expect(deck).toHaveLength(392)
+    expect(new Set(deck.map(card => card.id)).size).toBe(deck.length)
+    for (const lesson of countingLessons) {
+      const cards = countingMemoryPool(lesson.id, 'meaning')
+      expect(cards.map(card => [card.glyph, memorySpeechText(card), card.meaning])).toEqual(
+        lesson.forms.map(form => [form.glyph, form.readings[0], form.meaning]),
+      )
+      expect(cards.every(card => card.korean && card.romaji && card.example.japanese && card.example.korean)).toBe(true)
+    }
+    const people = countingMemoryPool('nin', 'glyph')
+    expect(people[0]).toMatchObject({ glyph: '一人', kana: 'ひとり', romaji: 'hitori', meaning: '한 명' })
+    expect(people[6].alternateReadings).toEqual(['しちにん'])
+    expect(countingMemoryPool('hon', 'glyph')[0]).toMatchObject({ glyph: '一本', korean: '잇폰', romaji: 'ippon' })
+    expect(countingMemoryPool('kai-floor', 'glyph')[2]).toMatchObject({ glyph: '三階', kana: 'さんがい', meaning: '3층' })
+    expect(countingMemoryPool('date', 'glyph')[19]).toMatchObject({ glyph: '20日', kana: 'はつか' })
+    expect(countingMemoryPool('duration', 'glyph')[3]).toMatchObject({ glyph: '一日', kana: 'いちにち' })
+    const audio = countingMemoryPool(undefined, 'audio')
+    expect(audio.length).toBeLessThan(deck.length)
+    expect(new Set(audio.map(card => card.romaji)).size).toBe(audio.length)
+  })
+
   it('한국어 뜻을 재생할 때만 괄호 속 설명을 제외한다', () => {
     const word = searchVocabulary('greetings', 'こんにちは')[0]
     expect(word.meaning).toBe('안녕하세요 (낮 인사)')

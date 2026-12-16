@@ -1,13 +1,15 @@
 import { practiceKana, words } from './data/extended'
 import { exampleForKana, sentenceExamples, wordExamples } from './data/memorizeExamples'
 import { vocabulary, vocabularyCategories, type StudyExample, type VocabularyCategory } from './data/vocabulary'
-import { pitchAccentFor } from './pitchModel'
+import { pitchAccentFor, pitchMoras } from './pitchModel'
+import { countingLessons } from './data/counting'
 import { shuffle } from './study'
 
 export const memoryTopics = {
   hiragana: '히라가나',
   katakana: '가타카나',
   vocabulary: '기초 일본어 단어장',
+  counting: '조수사',
   words: '일본어 단어',
   sentences: '일본어 문장',
 } as const
@@ -23,6 +25,8 @@ export interface MemorizeSettings {
   category: VocabularySelection
   count: string
   vocabularyCount?: string
+  countingCount?: string
+  countingLesson?: string
 }
 
 export interface MemoryItem {
@@ -32,6 +36,7 @@ export interface MemoryItem {
   romaji: string
   meaning?: string
   kana?: string
+  alternateReadings?: string[]
   example: StudyExample
   kanaId?: string
   phoneticKey?: string
@@ -94,9 +99,55 @@ export function searchVocabulary(category: VocabularySelection, query: string) {
   })
 }
 
+const countingKanaReadings = new Map(practiceKana.filter(entry => entry.script === 'hiragana').map(entry => [entry.glyph, entry]))
+
+function attachFinal(text: string, final: number, fallback: string) {
+  const syllable = (text.charCodeAt(text.length - 1) || 0) - 0xac00
+  if (syllable < 0 || syllable > 11171 || syllable % 28 !== 0) return text + fallback
+  return text.slice(0, -1) + String.fromCharCode(0xac00 + syllable + final)
+}
+
+function countingPronunciation(reading: string) {
+  const moras = pitchMoras(reading.replace(/[ァ-ヶ]/gu, char => String.fromCharCode(char.charCodeAt(0) - 0x60)))
+  let korean = ''
+  let romaji = ''
+  for (const [index, mora] of moras.entries()) {
+    const next = countingKanaReadings.get(moras[index + 1])?.romaji ?? ''
+    if (mora === 'っ') {
+      korean = attachFinal(korean, 19, '쓰')
+      romaji += next.startsWith('ch') ? 't' : next.charAt(0)
+    } else if (mora === 'ん') {
+      korean = attachFinal(korean, 4, '은')
+      romaji += /^[aeiouy]/u.test(next) ? "n'" : 'n'
+    } else {
+      const entry = countingKanaReadings.get(mora)
+      if (!entry) continue
+      korean += mora === 'う' && romaji.endsWith('o') ? '오' : entry.korean
+      romaji += entry.romaji
+    }
+  }
+  return { korean, romaji }
+}
+
+const countingCardsByLesson = new Map(countingLessons.map(lesson => [lesson.id, lesson.forms.map(form => {
+  const [kana, ...alternateReadings] = form.readings
+  return {
+    id: 'counting-' + lesson.id + '-' + form.glyph, glyph: form.glyph, kana, alternateReadings,
+    ...countingPronunciation(kana), meaning: form.meaning, example: lesson.example,
+  }
+})]))
+
+const allCountingCards = Array.from(countingCardsByLesson.values()).flat()
+
+export function countingMemoryPool(lesson: string | undefined, prompt: MemoryPrompt): MemoryItem[] {
+  const cards = countingCardsByLesson.get(lesson ?? '') ?? allCountingCards
+  return prompt === 'audio' ? distinctAudioCards(cards) : cards
+}
+
 export function memoryPool(
-  topic: MemoryTopic, prompt: MemoryPrompt, includeExtended: boolean, category: VocabularySelection = 'all',
+  topic: MemoryTopic, prompt: MemoryPrompt, includeExtended: boolean, category: VocabularySelection = 'all', countingLesson?: string,
 ): MemoryItem[] {
+  if (topic === 'counting') return countingMemoryPool(countingLesson, prompt)
   if (topic === 'vocabulary') {
     const items = vocabularyFor(category)
     return prompt === 'audio' ? distinctAudioCards(items) : items

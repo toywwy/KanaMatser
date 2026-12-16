@@ -619,3 +619,52 @@ summary { min-height: 44px; align-content: center; cursor: pointer; font-weight:
   .animated-strokes path { animation: none; stroke-dashoffset: 0; }
   .memorize-card, .memorize-answer { animation: none; }
 }
+
+.counting-filters { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .85rem; }
+.counting-filters .action[aria-pressed="true"] { background: var(--sage-light); color: var(--sage); border-color: var(--sage); }
+.counting-grid { list-style: none; padding: 0; margin: 0; display: grid; gap: .75rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.counting-grid > li { display: flex; }
+.counting-tile {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: .9rem;
+  overflow: hidden;
+  color: var(--text);
+  text-decoration: none;
+  background: var(--paper);
+}
+.counting-tile:hover { border-color: var(--sage); }
+.counting-symbol {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .3rem .6rem;
+  min-height: 4.2rem;
+  padding: .55rem .75rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--counting-tint, var(--sage-light));
+  color: var(--counting-ink, var(--sage));
+}
+.counting-symbol strong { font-size: clamp(1.35rem, 5vw, 2.15rem); font-weight: 650; }
+.counting-symbol > span { font-size: .82rem; }
+.counting-tile[data-tone="0"] { --counting-tint: light-dark(#f5eed8, #3b3221); --counting-ink: light-dark(#655128, #f4db9e); }
+.counting-tile[data-tone="1"] { --counting-tint: light-dark(#e4edf5, #253847); --counting-ink: light-dark(#365872, #b8d9f2); }
+.counting-tile[data-tone="2"] { --counting-tint: light-dark(#f5e8e0, #472f29); --counting-ink: light-dark(#794d39, #f1c3ae); }
+.counting-tile[data-tone="4"] { --counting-tint: light-dark(#ede8f4, #393045); --counting-ink: light-dark(#624d78, #dfc7f5); }
+.counting-tile[data-tone="5"] { --counting-tint: light-dark(#e1efeb, #253d39); --counting-ink: light-dark(#295f55, #b4e5d8); }
+.counting-tile-caption { display: grid; gap: .25rem; padding: .65rem .75rem; overflow-wrap: anywhere; }
+.counting-tile-caption > span { font-size: .8rem; color: var(--muted); }
+.counting-lesson-header { display: grid; gap: .45rem; }
+.counting-table { width: 100%; border-collapse: collapse; text-align: start; }
+.counting-table caption { font-weight: 750; text-align: start; margin-bottom: .4rem; }
+.counting-table :is(th, td) { padding: .5rem .25rem; border-bottom: 1px solid var(--line); text-align: start; }
+.counting-table tbody th { width: 38%; }
+.counting-table th small { display: block; color: var(--muted); font-weight: 400; }
+.counting-table tbody tr:last-child > * { border-bottom: 0; }
+.counting-readings { display: flex; flex-wrap: wrap; gap: .35rem; }
+.counting-readings .action { min-width: 0; justify-content: space-between; gap: .35rem; padding-inline: .5rem; }
+.counting-readings .action > span { overflow-wrap: anywhere; }
+.counting-readings svg { flex: none; width: 1rem; height: 1rem; color: var(--sage); }
+@media (min-width: 650px) { .counting-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

@@ -45,6 +45,11 @@ function Home() {
           <span className="card-arrow" aria-hidden="true">→</span>
         </Link>
       </div>
+        <Link className="script-card" to="/memorize?view=counting">
+          <span className="script-glyph" lang="ja" aria-hidden="true">数</span>
+          <span><strong>조수사·숫자 세기</strong><small>사람·물건을 세는 법과 날짜·시간 읽기</small></span>
+          <span className="card-arrow" aria-hidden="true">→</span>
+        </Link>
         <div className="game-menu form-grid" aria-label="연습 메뉴">
           <Link className="action" to="/study">가나 퀴즈</Link>
           <Link className="action" to="/review">가나 복습</Link>
