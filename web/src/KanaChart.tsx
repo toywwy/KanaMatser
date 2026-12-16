@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { ReferenceDialog } from './ReferenceDialog'
 import { Link, useSearchParams } from 'react-router-dom'
 import { allKana, categories, similarGroups, yoonChartGroups } from './data/extended'
 import { kana, rowOrder, scripts, vowels, type Kana, type Row, type Script } from './data/kana'
@@ -87,16 +88,10 @@ export function KanaChart() {
 }
 
 export function KanaReference({ initialScript, close }: { initialScript: Script; close: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null)
   const [script, setScript] = useState(initialScript)
-  useEffect(() => { dialog.current?.showModal() }, [])
-  return <dialog className="kana-dialog kana-reference" ref={dialog}
-    onClose={event => { if (event.target === event.currentTarget) close() }} aria-label="문자표 바로 보기">
-    <div className="kana-reference-actions">
-      <button className="action" type="button" onClick={() => dialog.current?.close()}>닫기</button>
-    </div>
+  return <ReferenceDialog label="문자표 바로 보기" close={close}>
     <Chart script={script} changeScript={setScript} reference />
-  </dialog>
+  </ReferenceDialog>
 }
 
 function Chart({ script, changeScript, reference = false }: {

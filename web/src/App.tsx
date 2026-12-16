@@ -7,6 +7,7 @@ import type { Script } from './data/kana'
 import { GamesPage } from './GamesPage'
 import { useHistory } from './history'
 import { MemorizePage } from './MemorizePage'
+import { ParticleGuide, ParticleReference } from './ParticleGuide'
 import { DailyGoal, ReviewPage, SettingsPage, StatsPage } from './ProgressPages'
 import { StudyResult, StudySession, StudySetup } from './StudyPages'
 import { WordsPage, WritingPage } from './WritingPage'
@@ -45,6 +46,11 @@ function Home() {
           <span className="card-arrow" aria-hidden="true">→</span>
         </Link>
       </div>
+        <Link className="script-card" to="/particles">
+          <span className="script-glyph" lang="ja" aria-hidden="true">は</span>
+          <span><strong>회화 조사</strong><small>문장에 자주 붙는 조사와 예문</small></span>
+          <span className="card-arrow" aria-hidden="true">→</span>
+        </Link>
         <Link className="script-card" to="/memorize?view=counting">
           <span className="script-glyph" lang="ja" aria-hidden="true">数</span>
           <span><strong>조수사·숫자 세기</strong><small>사람·물건을 세는 법과 날짜·시간 읽기</small></span>
@@ -76,9 +82,11 @@ function PageNotice({ title, message }: { title: string; message: string }) {
 
 export function App() {
   const location = useLocation()
-  const overlay = location.state as { kanaReference?: Script; background?: Location } | null
-  const referenceOpen = location.pathname === '/kana' && !!overlay?.kanaReference && !!overlay.background
-  const page = referenceOpen ? overlay.background! : location
+  const overlay = location.state as { kanaReference?: Script; particleReference?: boolean; background?: Location } | null
+  const kanaReference = location.pathname === '/kana' && overlay?.background ? overlay.kanaReference : undefined
+  const particleReference = location.pathname === '/particles' && !!overlay?.background && overlay.particleReference === true
+  const referenceOpen = !!kanaReference || particleReference
+  const page = referenceOpen && overlay?.background ? overlay.background : location
   const { pathname, search } = page
   const navigate = useNavigate()
   const chartScript = pathname === '/kana'
@@ -116,7 +124,7 @@ export function App() {
         <Link className="brand" to="/">
           <span lang="ja" aria-hidden="true">か</span>Kana Master
         </Link>
-        <nav className="brand-shortcuts" aria-label="문자표 바로가기">
+        <nav className="brand-shortcuts" aria-label="학습 참고 바로가기">
           <Link to="/kana" state={{ kanaReference: 'hiragana', background: page }} aria-haspopup="dialog"
             aria-label="히라가나 문자표" aria-current={chartScript === 'hiragana' ? 'page' : undefined}>
             <span lang="ja" aria-hidden="true">あ</span>
@@ -126,12 +134,16 @@ export function App() {
             aria-current={chartScript === 'katakana' ? 'page' : undefined}>
             <span lang="ja" aria-hidden="true">ア</span>
           </Link>
+          <Link className="particle-shortcut" to="/particles" aria-label="회화 조사" aria-haspopup="dialog"
+            aria-current={pathname === '/particles' ? 'page' : undefined} replace={pathname === '/particles'}
+            state={pathname === '/particles' ? undefined : { particleReference: true, background: page }}>조사</Link>
         </nav>
       </header>
       <main id="main" tabIndex={-1} className="app-main flex-1">
         <Routes location={page}>
           <Route path="/" element={<Home />} />
           <Route path="/kana" element={<KanaChart />} />
+          <Route path="/particles" element={<ParticleGuide />} />
           <Route path="/memorize" element={<MemorizePage referenceOpen={referenceOpen} />} />
           <Route path="/study" element={<StudySetup />} />
           <Route path="/study/flashcard" element={<StudySession />} />
@@ -157,7 +169,8 @@ export function App() {
           </NavLink>
         ))}
       </nav>
-      {referenceOpen && <KanaReference key={location.key} initialScript={overlay.kanaReference!} close={() => void navigate(-1)} />}
+      {kanaReference && <KanaReference key={location.key} initialScript={kanaReference} close={() => void navigate(-1)} />}
+      {particleReference && <ParticleReference key={location.key} close={() => void navigate(-1)} />}
     </div>
   )
 }
