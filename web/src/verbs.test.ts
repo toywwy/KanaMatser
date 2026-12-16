@@ -1,7 +1,34 @@
 import { describe, expect, it } from 'vitest'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { VerbGroupGuide } from './VerbPracticePage'
 import { makeVerbQuestions, practiceVerbs, presenceForms, type VerbMode } from './data/verbs'
 
 describe('동사 연습', () => {
+  it('그룹 구분 도움말에서 변환 규칙과 달라지는 부분을 확인한다', () => {
+    const html = renderToStaticMarkup(createElement(VerbGroupGuide, { mode: 'groups' }))
+    expect(html.match(/구별하는 법/gu)).toHaveLength(3)
+    expect(html).toContain('帰る（かえる）')
+    expect(html).toContain('入る（はいる）')
+    expect(html).toContain('かえ<mark>り</mark>ます')
+    expect(html).toContain('かえ<mark>ら</mark>ない')
+    expect(html).toContain('あ<mark>わ</mark>ない')
+    expect(html).toContain('<mark>べ</mark>る')
+    expect(html).toContain('<mark>たべ</mark>ます')
+    expect(html).toContain('くる → <mark>こ</mark>ない')
+    const single = renderToStaticMarkup(createElement(VerbGroupGuide, { mode: 'group2' }))
+    expect(single.match(/구별하는 법/gu)).toHaveLength(1)
+    expect(single).toContain('<h3>2그룹</h3>')
+  })
+
+  it('그룹 구분 응답에서 る로 끝나는 1그룹에 이유를 알려준다', () => {
+    const questions = makeVerbQuestions('groups')
+    expect(questions.find(question => question.text === '帰る')).toMatchObject({
+      answer: '1그룹', note: expect.stringContaining('る로 끝나는 1그룹'),
+    })
+    expect(questions.find(question => question.text === '見る')?.answer).toBe('2그룹')
+  })
+
   it('1그룹의 모든 어미와 う→わ를 활용한다', () => {
     const verbs = practiceVerbs.filter(verb => verb.group === 1)
     expect(new Set(verbs.map(verb => verb.forms.dictionary[1].at(-1)))).toEqual(new Set('うくぐすつぬぶむる'))

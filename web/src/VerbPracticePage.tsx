@@ -6,16 +6,77 @@ const modes: Record<VerbMode, string> = {
   groups: '그룹 구분', group1: '1그룹 활용', group2: '2그룹 활용', group3: '3그룹 활용', presence: '있다·없다',
 }
 
-const rules = [
-  ['1그룹', '정중형은 끝 글자를 い단으로 바꾸고 ます나 ません을 붙여요. 반말 부정은 あ단에 ない를 붙여요. 書く → 書きます·書かない처럼 바꾸고, う로 끝나면 会う → 会わない처럼 わ를 써요. 帰る와 入る처럼 る로 끝나도 1그룹인 동사가 있어요.'],
-  ['2그룹', '마지막 る를 떼어 내고 ます, ない, ません을 붙여요. 食べる는 食べます·食べない, 見る는 見ます·見ない가 돼요.'],
-  ['3그룹', 'する와 来る는 불규칙해요. する는 します·しない, 来る(くる)는 来ます(きます)·来ない(こない)가 돼요. 勉強する처럼 する가 붙는 동사도 같은 방식으로 바뀌어요.'],
+const groupGuides = [
+  {
+    group: 1,
+    identify: <>
+      <p>끝이 <b lang="ja">る</b> 이외 → 1그룹</p>
+      <p><b lang="ja">る</b> 앞이 あ단·う단·お단 → 보통 1그룹</p>
+      <p className="verb-rule-note">예외 · <span lang="ja">帰る（かえる）</span>, <span lang="ja">入る（はいる）</span>도 1그룹</p>
+    </>,
+    polite: <>
+      <p>끝 글자 → <b>い단</b> + <b lang="ja">ます</b></p>
+      <p className="verb-rule-example" lang="ja">かえ<b>る</b> → かえ<mark>り</mark>ます</p>
+    </>,
+    negative: <>
+      <p>끝 글자 → <b>あ단</b> + <b lang="ja">ない</b></p>
+      <p className="verb-rule-example" lang="ja">かえ<b>る</b> → かえ<mark>ら</mark>ない</p>
+      <p className="verb-rule-note">끝이 <span lang="ja">う</span>면 <span lang="ja">わ</span>로 바꿔요. <span lang="ja">あ<b>う</b> → あ<mark>わ</mark>ない</span></p>
+    </>,
+  },
+  {
+    group: 2,
+    identify: <>
+      <p><b lang="ja">る</b> 앞이 <b>い단·え단</b> → 대체로 2그룹</p>
+      <p className="verb-rule-note"><span lang="ja"><mark>み</mark>る</span>의 <span lang="ja">み</span>는 い단, <span lang="ja">た<mark>べ</mark>る</span>의 <span lang="ja">べ</span>는 え단이에요.</p>
+    </>,
+    polite: <>
+      <p><b lang="ja">る</b> 떼기 + <b lang="ja">ます</b></p>
+      <p className="verb-rule-example" lang="ja"><mark>み</mark>ます / <mark>たべ</mark>ます</p>
+    </>,
+    negative: <>
+      <p><b lang="ja">る</b> 떼기 + <b lang="ja">ない</b></p>
+      <p className="verb-rule-example" lang="ja"><mark>み</mark>ない / <mark>たべ</mark>ない</p>
+    </>,
+  },
+  {
+    group: 3,
+    identify: <>
+      <p><b lang="ja">する</b>(하다)와 <b lang="ja">来る（くる）</b>(오다)는 불규칙하게 바뀌어요.</p>
+      <p className="verb-rule-note"><span lang="ja">勉強する</span>(공부하다)처럼 <span lang="ja">する</span>가 붙은 동사도 같은 방식으로 바뀌어요.</p>
+    </>,
+    polite: <>
+      <p lang="ja">する → <mark>し</mark>ます</p>
+      <p lang="ja">くる → <mark>き</mark>ます</p>
+    </>,
+    negative: <>
+      <p lang="ja">する → <mark>し</mark>ない</p>
+      <p lang="ja">くる → <mark>こ</mark>ない</p>
+    </>,
+  },
 ] as const
+
+export function VerbGroupGuide({ mode }: { mode: Exclude<VerbMode, 'presence'> }) {
+  const guides = groupGuides.filter(guide => mode === 'groups' || mode === 'group' + guide.group)
+
+  return <section className="stack verb-group-guide" aria-label="동사 그룹 구별법과 변환법">
+    {mode === 'groups' && <p className="verb-group-tip">
+      먼저 <strong lang="ja">する・来る</strong>인지 확인해요. 그다음에는 끝 글자와 <strong lang="ja">る</strong> 바로 앞 글자를 보세요.
+    </p>}
+    {guides.map(guide => <article key={guide.group} className="verb-group-card">
+      <h3>{guide.group}그룹</h3>
+      <dl>
+        <div><dt>구별하는 법</dt><dd>{guide.identify}</dd></div>
+        <div><dt><span lang="ja">ます</span>형 · ~해요</dt><dd>{guide.polite}</dd></div>
+        <div><dt><span lang="ja">ない</span>형 · 안 ~해</dt><dd>{guide.negative}</dd></div>
+      </dl>
+    </article>)}
+  </section>
+}
 
 const formKeys = Object.keys(verbFormLabels) as (keyof typeof verbFormLabels)[]
 
 function VerbExplanation({ mode }: { mode: VerbMode }) {
-  const chosenRules = rules.filter(([label]) => mode === 'groups' || label === modes[mode].split(' ')[0])
   const examples = practiceVerbs.filter(verb => ['書く', '食べる', '来る'].includes(verb.forms.dictionary[0]) &&
     (mode === 'groups' || modes[mode].startsWith(String(verb.group))))
 
@@ -38,7 +99,7 @@ function VerbExplanation({ mode }: { mode: VerbMode }) {
       </div>
       <p className="muted">보통 장소 뒤에는 に를 붙여요. 없다고 말할 때는 が 대신 は를 쓰기도 해요.</p>
     </div> : <div className="stack">
-      {chosenRules.map(([name, rule]) => <div key={name}><h3>{name}</h3><p>{rule}</p></div>)}
+      <VerbGroupGuide mode={mode} />
       {examples.map(verb => <table key={verb.forms.dictionary[0]} className="verb-table">
         <caption><span lang="ja">{verb.forms.dictionary[0]}</span> · {verb.meaning}</caption>
         <tbody>{formKeys.map(form => {
@@ -113,7 +174,7 @@ export function VerbPracticePage() {
   return <section className="stack" aria-labelledby="verb-practice-title">
     <header className="page-intro">
       <h1 id="verb-practice-title">동사 연습</h1>
-      <p>동사 그룹을 구분하고 반말과 정중 표현으로 바꿔 보세요.</p>
+      <p>동사 그룹을 구별하고 활용형을 연습해요.</p>
     </header>
     <div className="action-row verb-modes" role="group" aria-label="동사 연습 종류">
       {(Object.keys(modes) as VerbMode[]).map(key =>
