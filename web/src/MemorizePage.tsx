@@ -8,7 +8,7 @@ import {
   type MemorizeSettings, type MemoryItem, type MemoryPrompt, type MemorySetup, type MemoryTopic,
 } from './memorize'
 import { useSpeech } from './speech'
-import { isAndroid, useAndroidAutoplay, useScreenOn } from './autoplayPlatform'
+import { isAndroid, useAndroidAutoplay, useAudioOutputDisconnect, useScreenOn } from './autoplayPlatform'
 import { usePreferences } from './preferences'
 import { PitchAccent } from './PitchAccent'
 import type { Attempt } from './study'
@@ -33,9 +33,11 @@ function ExampleLine({ text, highlight, showReading }: { text: string; highlight
   })}</p>
 }
 
-function CardExample({ item, prompt, shown }: { item: MemoryItem; prompt: MemoryPrompt; shown: boolean }) {
+function CardExample({ item, prompt, shown, showReading = shown }: {
+  item: MemoryItem; prompt: MemoryPrompt; shown: boolean; showReading?: boolean
+}) {
   const japanese = <ExampleLine text={item.example.japanese}
-    highlight={item.kanaId ? item.glyph : undefined} showReading={shown} />
+    highlight={item.kanaId ? item.glyph : undefined} showReading={showReading} />
   const korean = <p className="muted" lang="ko">{item.example.korean}</p>
   return <aside className="surface memorize-example" aria-label="예문">
     <h2>예문</h2>
@@ -431,13 +433,20 @@ function MemoryAutoplay({ setup, reset, referenceOpen }: { setup: MemorySetup; r
   const pauseForReference = useRef(false)
   const controlReference = useEffectEvent(control)
   useScreenOn(preferences.keepAutoplayScreenOn && playing && !referenceOpen)
+  useAudioOutputDisconnect(() => {
+    pauseForReference.current = false
+    if (!background && playing) {
+      speech.stop()
+      setPhase('paused')
+    }
+  })
 
   useEffect(() => {
     if (background || referenceOpen || phase !== 'speaking') return
     let active = true
     void Promise.resolve().then(() => active && play(spokenText)).then(async played => {
       if (active && played) await playAnswer(item.meaning)
-      if (active) setPhase(played ? 'waiting' : 'paused')
+      if (active) setPhase(current => current === 'speaking' ? (played ? 'waiting' : 'paused') : current)
     })
     return () => { active = false }
   }, [background, index, spokenText, item.meaning, phase, referenceOpen])
@@ -523,6 +532,10 @@ function VocabularyList({ prompt, start, close }: {
 }) {
   const location = useLocation()
   const [params, setParams] = useSearchParams()
+  const [preferences, updatePreferences] = usePreferences()
+  const { showVocabularyJapanese: showJapanese, showVocabularyMeaning: showMeaning } = preferences
+  const showDetails = showJapanese || showMeaning
+  const showBoth = showJapanese && showMeaning
   const category = params.get('category')
   const query = params.get('q') ?? ''
   const [expanded, setExpanded] = useState<string>()
@@ -553,6 +566,16 @@ function VocabularyList({ prompt, start, close }: {
         <label>단어 검색<input type="search" className="answer-input" value={query}
           placeholder="학교, がっこう, gakkou" onChange={event => changeFilter('q', event.target.value)} /></label>
       </div>
+      <div className="action-row" role="group" aria-label="목록 표시">
+        <button type="button" className="action memorize-toggle" role="switch" aria-checked={showJapanese}
+          onClick={() => updatePreferences({ showVocabularyJapanese: !showJapanese })}>
+          일본어 표시 <span className="memorize-toggle-track" aria-hidden="true" />
+        </button>
+        <button type="button" className="action memorize-toggle" role="switch" aria-checked={showMeaning}
+          onClick={() => updatePreferences({ showVocabularyMeaning: !showMeaning })}>
+          뜻 표시 <span className="memorize-toggle-track" aria-hidden="true" />
+        </button>
+      </div>
       <div className="action-row vocabulary-list-actions">
         <p role="status">{items.length ? `${items.length}개 단어` : '검색 결과가 없어요.'}</p>
         <button type="button" className="action primary" disabled={!deck.length} onClick={() => start(deck, categories)}>
@@ -568,28 +591,31 @@ function VocabularyList({ prompt, start, close }: {
         return <section key={key} className="surface vocabulary-group" aria-labelledby={`vocabulary-${key}`}>
           <h2 id={`vocabulary-${key}`}>{vocabularyCategories[key]}</h2>
           <ul>
-            {group.map(item => {
+            {group.map((item, index) => {
               const open = expanded === item.id
               const playing = spoken === item.id && speech.status === 'playing'
               return <li key={item.id} className="vocabulary-entry">
-                <button type="button" className="vocabulary-summary" aria-expanded={open}
-                  onClick={() => setExpanded(open ? undefined : item.id)}>
-                  <strong lang="ja">{item.glyph}</strong><span>{item.meaning}</span>
+                {showDetails ? <button type="button" className={showBoth ? 'vocabulary-summary bilingual' : 'vocabulary-summary'}
+                  aria-expanded={open} onClick={() => setExpanded(open ? undefined : item.id)}>
+                  {showJapanese && <strong lang="ja">{item.glyph}</strong>}
+                  {showMeaning && <span>{item.meaning}</span>}
                   <span className="vocabulary-chevron" aria-hidden="true">{open ? '⌃' : '⌄'}</span>
-                </button>
+                </button> : <div className="vocabulary-summary"><span>{index + 1}번 단어</span></div>}
                 <button type="button" className="action vocabulary-audio" disabled={playing}
-                  aria-label={`${item.glyph} ${playing ? '발음 재생 중' : '발음 듣기'}`}
+                  aria-label={`${showJapanese ? item.glyph : `${index + 1}번 단어`} ${playing ? '발음 재생 중' : '발음 듣기'}`}
                   onClick={() => { setSpoken(item.id); void speech.play(memorySpeechText(item)) }}>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
                     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M11 5L6 9H3v6h3l5 4V5ZM15 9a4 4 0 0 1 0 6m2.8-8.8a8 8 0 0 1 0 11.6" />
                   </svg>
                 </button>
-                {open && <div className="vocabulary-detail">
-                  {item.kana !== item.glyph && <p lang="ja">{item.kana}</p>}
-                  <p>{memoryReading(item)}</p>
-                  <PitchAccent glyph={item.glyph} romaji={item.romaji} />
-                  <CardExample item={item} prompt="glyph" shown />
+                {open && showDetails && <div className="vocabulary-detail">
+                  {showJapanese && <>
+                    {item.kana !== item.glyph && <p lang="ja">{item.kana}</p>}
+                    <p>{memoryReading(item)}</p>
+                    <PitchAccent glyph={item.glyph} romaji={item.romaji} />
+                  </>}
+                  <CardExample item={item} prompt={showJapanese ? 'glyph' : 'meaning'} shown={showBoth} showReading={showJapanese} />
                 </div>}
               </li>
             })}

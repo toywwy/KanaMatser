@@ -28,6 +28,7 @@ const native = registerPlugin<{
   control(options: Partial<AutoplayOptions> & { action: Control | 'settings'; session: string }): Promise<void>
   setScreenOn(options: { enabled: boolean }): Promise<void>
   addListener(event: 'state', listener: (state: PlaybackState) => void): Promise<PluginListenerHandle>
+  addListener(event: 'audioOutputDisconnected', listener: () => void): Promise<PluginListenerHandle>
 }>('KanaAutoplay')
 
 const startError = 'Android에서 자동 재생을 시작하지 못했어요. 다시 시도해 주세요.'
@@ -84,6 +85,22 @@ export function useAndroidAutoplay(enabled: boolean, cards: AutoplaySpeech[], op
   }
 
   return { state, control }
+}
+
+export function useAudioOutputDisconnect(onDisconnect: () => void) {
+  const disconnect = useEffectEvent(onDisconnect)
+  useEffect(() => {
+    if (!isAndroid) return
+    let active = true
+    const subscription = native.addListener('audioOutputDisconnected', () => {
+      if (active) disconnect()
+    })
+    void subscription.catch(() => {})
+    return () => {
+      active = false
+      void subscription.then(listener => listener.remove()).catch(() => {})
+    }
+  }, [])
 }
 
 export function useScreenOn(enabled: boolean) {

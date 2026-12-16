@@ -1,6 +1,7 @@
 package com.kanamaster.app;
 
 import android.content.Intent;
+import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -8,16 +9,20 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 @CapacitorPlugin(name = "KanaAutoplay")
 public class AutoplayPlugin extends Plugin {
+    private AudioOutput audioOutput;
     private final AutoplayService.Observer observer = state -> notifyListeners("state", state);
 
     @Override
     public void load() {
         AutoplayService.setObserver(observer);
+        audioOutput = new AudioOutput(getContext(),
+            () -> notifyListeners("audioOutputDisconnected", new JSObject()));
     }
 
     @Override
     protected void handleOnDestroy() {
         AutoplayService.removeObserver(observer);
+        audioOutput.close();
     }
 
     @PluginMethod

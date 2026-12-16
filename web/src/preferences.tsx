@@ -17,6 +17,8 @@ interface Preferences {
   loopAutoplay: boolean
   keepAutoplayScreenOn: boolean
   backgroundAutoplay: boolean
+  showVocabularyJapanese: boolean
+  showVocabularyMeaning: boolean
   memorizeSetup: MemorizeSettings
   vocabularyGameCategories?: VocabularyCategory[]
 }
@@ -26,6 +28,7 @@ const defaults: Preferences = {
   showMemorizeAnswers: false, shuffleMemorizeCards: true,
   showAutoplayAnswers: true, readVocabularyMeaning: true, autoplayDelaySeconds: 2, loopAutoplay: true,
   keepAutoplayScreenOn: true, backgroundAutoplay: true,
+  showVocabularyJapanese: true, showVocabularyMeaning: true,
   memorizeSetup: { topic: 'hiragana', prompt: 'glyph', extended: false, category: 'all', count: '10' },
 }
 const key = 'kana-master-preferences'

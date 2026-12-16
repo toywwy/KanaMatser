@@ -43,6 +43,7 @@ public class AutoplayService extends Service {
 
     private TextToSpeech engine;
     private AudioManager audio;
+    private AudioOutput audioOutput;
     private AudioFocusRequest focus;
     private boolean ownsFocus;
     private boolean engineReady;
@@ -74,6 +75,7 @@ public class AutoplayService extends Service {
             .setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
         audio = getSystemService(AudioManager.class);
+        audioOutput = new AudioOutput(this, this::pause);
         focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
             .setAudioAttributes(attributes)
             .setWillPauseWhenDucked(true)
@@ -363,6 +365,7 @@ public class AutoplayService extends Service {
 
     @Override
     public void onDestroy() {
+        audioOutput.close();
         cancelSpeech();
         releasePlayback();
         phase = "stopped";

@@ -567,7 +567,7 @@ summary { min-height: 44px; align-content: center; cursor: pointer; font-weight:
 }
 .vocabulary-summary {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   min-height: 48px;
   gap: .45rem;
@@ -575,6 +575,7 @@ summary { min-height: 44px; align-content: center; cursor: pointer; font-weight:
   overflow-wrap: anywhere;
   cursor: pointer;
 }
+.vocabulary-summary.bilingual { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
 .vocabulary-summary strong { font-size: 1.05rem; }
 .vocabulary-summary > span { color: var(--muted); font-size: .9rem; }
 .vocabulary-summary .vocabulary-chevron { color: var(--sage); }
