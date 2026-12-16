@@ -716,3 +716,20 @@ summary { min-height: 44px; align-content: center; cursor: pointer; font-weight:
   .brand-shortcuts { gap: .25rem; }
   .particle-filters .action { padding-inline: .55rem; }
 }
+
+.verb-modes .action[aria-pressed="true"] { border-color: var(--sage); background: var(--sage-light); color: var(--sage); }
+.verb-explanation summary { margin: -.25rem 0; }
+.verb-explanation[open] summary { margin-bottom: .55rem; }
+.verb-explanation .verb-hide-label, .verb-explanation[open] .verb-show-label { display: none; }
+.verb-explanation[open] .verb-hide-label { display: inline; }
+.verb-explanation h3 { font-weight: 750; }
+.verb-table { width: 100%; border-collapse: collapse; text-align: start; }
+.verb-table caption { text-align: start; font-weight: 750; margin-bottom: .3rem; }
+.verb-table :is(th, td) { text-align: start; padding: .4rem .2rem; border-bottom: 1px solid var(--line); }
+.verb-table td small { margin-inline-start: .45rem; color: var(--muted); }
+.verb-sample p[lang="ja"] { margin-top: .45rem; }
+.verb-prompt { display: grid; gap: .35rem; }
+.verb-prompt strong { font-size: clamp(1.4rem, 6vw, 2.1rem); overflow-wrap: anywhere; }
+.verb-choices .action { overflow-wrap: anywhere; }
+.verb-choices [data-result="correct"] { opacity: 1; border-color: var(--sage); background: var(--sage-light); color: var(--sage); }
+.verb-choices [data-result="incorrect"] { opacity: 1; border-color: var(--error); background: var(--error-bg); color: var(--error); }

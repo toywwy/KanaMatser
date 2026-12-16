@@ -11,6 +11,7 @@ import { ParticleGuide, ParticleReference } from './ParticleGuide'
 import { DailyGoal, ReviewPage, SettingsPage, StatsPage } from './ProgressPages'
 import { StudyResult, StudySession, StudySetup } from './StudyPages'
 import { WordsPage, WritingPage } from './WritingPage'
+import { VerbPracticePage } from './VerbPracticePage'
 
 const navigation = [
   { path: '/', label: '홈', icon: 'M3 10 12 3l9 7v10H3z M9 20v-6h6v6' },
@@ -33,7 +34,7 @@ function Home() {
         </div>
       </header>
       <section className="home-options stack" aria-labelledby="kana-practice">
-      <h2 id="kana-practice">가나 연습</h2>
+      <h2 id="kana-practice">학습과 연습</h2>
       <div className="grid gap-3 sm:grid-cols-2">
         <Link className="script-card" to="/kana">
           <span className="script-glyph" lang="ja" aria-hidden="true">あ</span>
@@ -54,6 +55,11 @@ function Home() {
         <Link className="script-card" to="/memorize?view=counting">
           <span className="script-glyph" lang="ja" aria-hidden="true">数</span>
           <span><strong>조수사·숫자 세기</strong><small>사람·물건을 세는 법과 날짜·시간 읽기</small></span>
+          <span className="card-arrow" aria-hidden="true">→</span>
+        </Link>
+        <Link className="script-card" to="/verbs">
+          <span className="script-glyph" lang="ja" aria-hidden="true">動</span>
+          <span><strong>동사 연습</strong><small>1·2·3그룹 활용과 있다·없다</small></span>
           <span className="card-arrow" aria-hidden="true">→</span>
         </Link>
         <div className="game-menu form-grid" aria-label="연습 메뉴">
@@ -144,6 +150,7 @@ export function App() {
           <Route path="/" element={<Home />} />
           <Route path="/kana" element={<KanaChart />} />
           <Route path="/particles" element={<ParticleGuide />} />
+          <Route path="/verbs" element={<VerbPracticePage />} />
           <Route path="/memorize" element={<MemorizePage referenceOpen={referenceOpen} />} />
           <Route path="/study" element={<StudySetup />} />
           <Route path="/study/flashcard" element={<StudySession />} />
