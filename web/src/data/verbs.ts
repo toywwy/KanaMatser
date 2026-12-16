@@ -74,7 +74,7 @@ export const presenceForms = {
 
 export type VerbMode = 'groups' | 'group1' | 'group2' | 'group3' | 'presence'
 
-interface Question {
+export interface VerbQuestion {
   prompt: string
   text: string
   reading?: string
@@ -83,6 +83,8 @@ interface Question {
   promptSpoken: string
   spoken: string
   note: string
+  wrongNotes?: Partial<Record<string, string>>
+  completedText?: string
 }
 
 const groupNotes: Record<VerbGroup, string> = {
@@ -116,17 +118,54 @@ function classificationNote(group: VerbGroup, reading: string) {
 const oppositePolarity: Record<Form, Form> = { dictionary: 'negative', negative: 'dictionary', polite: 'politeNegative', politeNegative: 'polite' }
 const oppositeRegister: Record<Form, Form> = { dictionary: 'polite', polite: 'dictionary', negative: 'politeNegative', politeNegative: 'negative' }
 const inflections = ['negative', 'polite', 'politeNegative'] as const
+type Inflection = (typeof inflections)[number]
+const inflectionSuffix: Record<Inflection, string> = { negative: 'ない', polite: 'ます', politeNegative: 'ません' }
+const formKeys = Object.keys(verbFormLabels) as Form[]
 const groupByMode = { group1: 1, group2: 2, group3: 3 } as const
 
-export function makeVerbQuestions(mode: VerbMode): Question[] {
+function inflectionExplanation(verb: PracticeVerb, form: Inflection) {
+  const suffix = inflectionSuffix[form]
+  const base = verb.forms.dictionary[1]
+  const answer = verb.forms[form][1]
+  if (verb.group === 1) {
+    const from = base.at(-1)
+    const to = answer.at(-suffix.length - 1)
+    return '1그룹은 끝의 ' + from + '를 ' + to + '로 바꾸고 ' + suffix + '를 붙여요.'
+  }
+  if (verb.group === 2) return '2그룹은 끝의 る를 떼고 ' + suffix + '를 붙여요.'
+  return '3그룹은 불규칙해요. ' + base + '는 ' + verbFormLabels[form] + '에서 ' + answer + '로 바뀌어요.'
+}
+
+function conjugationQuestion(verb: PracticeVerb, form: Inflection): VerbQuestion {
+  const { forms, meaning } = verb
+  const [text, reading] = forms.dictionary
+  const [answer, spoken] = forms[form]
+  const wrongNotes = Object.fromEntries(formKeys.filter(key => key !== form).map(key => [
+    forms[key][0], '고른 보기는 ' + verbFormLabels[key] + '이에요. 문제는 ' + verbFormLabels[form] + '을 묻고 있어요.',
+  ]))
+  return { prompt: meaning + ' · ' + verbFormLabels[form] + '으로 바꾸기', text, reading,
+    choices: shuffle(Object.values(forms).map(([glyph]) => glyph)), answer, promptSpoken: reading, spoken,
+    note: inflectionExplanation(verb, form), wrongNotes, completedText: text + ' → ' + answer }
+}
+
+export function makeVerbQuestions(mode: VerbMode): VerbQuestion[] {
   if (mode === 'presence') return shuffle(presenceExamples).map(({ subject, form, text, reading, meaning }) => {
     const forms = presenceForms[subject]
     const other = subject === 'living' ? presenceForms.things : presenceForms.living
     const answer = forms[form]
     const noun = subject === 'living' ? '사람·동물' : '물건'
+    const otherNoun = subject === 'living' ? '물건' : '사람·동물'
+    const polarity = oppositePolarity[form]
+    const register = oppositeRegister[form]
+    const wrongNotes = {
+      [forms[polarity]]: '고른 보기는 ' + verbFormLabels[polarity] + '이에요. 문장의 뜻에 맞게 긍정과 부정을 확인해 보세요.',
+      [forms[register]]: '고른 보기는 ' + verbFormLabels[register] + '이에요. 문제는 ' + verbFormLabels[form] + ' 표현을 묻고 있어요.',
+      [other[form]]: '고른 보기는 ' + otherNoun + '에 쓰는 표현이에요. 이 문장의 대상은 ' + noun + '이에요.',
+    }
     return { prompt: meaning + ' · ' + verbFormLabels[form], text,
-      choices: shuffle([answer, forms[oppositePolarity[form]], forms[oppositeRegister[form]], other[form]]),
-      answer, promptSpoken: reading, spoken: reading + answer + '。', note: noun + '에는 ' + forms.dictionary + '를 써요. ' + verbFormLabels[form] + '은 ' + answer + '예요.' }
+      choices: shuffle([answer, ...Object.keys(wrongNotes)]), answer, promptSpoken: reading, spoken: reading + answer + '。',
+      note: noun + '에는 ' + forms.dictionary + '를 써요. ' + verbFormLabels[form] + '은 ' + answer + '예요.',
+      wrongNotes, completedText: text.replace('＿＿', answer) }
   })
 
   if (mode === 'groups') return shuffle(practiceVerbs).map(({ group, meaning, forms }) => ({
@@ -136,10 +175,5 @@ export function makeVerbQuestions(mode: VerbMode): Question[] {
   }))
 
   const verbs = practiceVerbs.filter(verb => verb.group === groupByMode[mode])
-  return shuffle(verbs.flatMap(({ group, meaning, forms }) => inflections.map(form => ({
-    prompt: meaning + ' · ' + verbFormLabels[form] + '으로 바꾸기',
-    text: forms.dictionary[0], reading: forms.dictionary[1],
-    choices: shuffle(Object.values(forms).map(([text]) => text)), answer: forms[form][0],
-    promptSpoken: forms.dictionary[1], spoken: forms[form][1], note: groupNotes[group],
-  }))))
+  return shuffle(verbs.flatMap(verb => inflections.map(form => conjugationQuestion(verb, form))))
 }

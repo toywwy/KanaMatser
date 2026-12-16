@@ -71,6 +71,33 @@ describe('동사 연습', () => {
     expect(presence.every(question => question.spoken === question.promptSpoken + question.answer + '。')).toBe(true)
   })
 
+  it('활용 문제의 오답마다 고른 형태와 올바른 변환을 설명한다', () => {
+    for (const mode of ['group1', 'group2', 'group3'] as const) {
+      for (const question of makeVerbQuestions(mode)) {
+        expect(Object.keys(question.wrongNotes ?? {}).sort()).toEqual(question.choices.filter(choice => choice !== question.answer).sort())
+        expect(question.completedText).toBe(question.text + ' → ' + question.answer)
+      }
+    }
+    const au = makeVerbQuestions('group1').find(question => question.answer === '会わない')!
+    expect(au.wrongNotes?.['会います']).toContain('정중 긍정')
+    expect(au.note).toContain('う를 わ로')
+    expect(makeVerbQuestions('group2').find(question => question.answer === '食べません')?.note).toContain('る를 떼고')
+    expect(makeVerbQuestions('group3').find(question => question.answer === '来ません')?.note).toContain('きません')
+  })
+
+  it('있다·없다 오답이 대상, 긍정·부정, 말투 중 무엇이 다른지 설명한다', () => {
+    const questions = makeVerbQuestions('presence')
+    for (const question of questions) {
+      expect(Object.keys(question.wrongNotes ?? {}).sort()).toEqual(question.choices.filter(choice => choice !== question.answer).sort())
+      expect(question.completedText).toBe(question.text.replace('＿＿', question.answer))
+    }
+    const example = questions.find(question => question.text === '教室には誰も＿＿。')!
+    expect(example.completedText).toBe('教室には誰もいません。')
+    expect(example.wrongNotes?.['ありません']).toContain('물건')
+    expect(example.wrongNotes?.['います']).toContain('긍정과 부정')
+    expect(example.wrongNotes?.['いない']).toContain('반말 부정')
+  })
+
   it('모든 연습에서 정답 보기는 한 개이고 해당 그룹만 출제한다', () => {
     const modes: VerbMode[] = ['groups', 'group1', 'group2', 'group3', 'presence']
     for (const mode of modes) {

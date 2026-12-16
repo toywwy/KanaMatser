@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { makeVerbQuestions, practiceVerbs, presenceForms, verbFormLabels, type VerbMode } from './data/verbs'
+import { makeVerbQuestions, practiceVerbs, presenceForms, verbFormLabels, type VerbMode, type VerbQuestion } from './data/verbs'
 import { useSpeech } from './speech'
 
 const modes: Record<VerbMode, string> = {
@@ -113,11 +113,24 @@ function VerbExplanation({ mode }: { mode: VerbMode }) {
   </details>
 }
 
+function VerbCorrection({ question, choice }: { question: VerbQuestion; choice: string }) {
+  return <div className="verb-correction">
+    <dl>
+      <div><dt>내 답</dt><dd lang="ja">{choice}</dd></div>
+      <div><dt>정답</dt><dd lang="ja">{question.answer}</dd></div>
+    </dl>
+    <p>{question.wrongNotes?.[choice]}</p>
+    <p>{question.note}</p>
+    <p className="verb-correction-example" lang="ja">{question.completedText}</p>
+  </div>
+}
+
 function VerbQuiz({ mode }: { mode: VerbMode }) {
   const [questions, setQuestions] = useState(() => makeVerbQuestions(mode))
   const [index, setIndex] = useState(0)
   const [selected, select] = useState<string>()
   const [correct, setCorrect] = useState(0)
+  const [mistakes, setMistakes] = useState<{ index: number; choice: string }[]>([])
   const speech = useSpeech()
   const question = questions[index]
 
@@ -126,12 +139,25 @@ function VerbQuiz({ mode }: { mode: VerbMode }) {
     setQuestions(makeVerbQuestions(mode))
     setIndex(0)
     setCorrect(0)
+    setMistakes([])
     select(undefined)
   }
 
   if (!question) return <div className="surface stack">
     <h2>연습 결과</h2>
     <p role="status">{questions.length}문제 중 {correct}개 맞혔어요.</p>
+    {mistakes.length > 0 && <details className="verb-explanation">
+      <summary>틀린 문제 해설 {mistakes.length}개</summary>
+      <ol className="stack verb-review">
+        {mistakes.map(mistake => {
+          const missed = questions[mistake.index]
+          return <li key={mistake.index}>
+            <h3>{mistake.index + 1}번 · {missed.prompt}</h3>
+            <VerbCorrection question={missed} choice={mistake.choice} />
+          </li>
+        })}
+      </ol>
+    </details>}
     <button type="button" className="action primary" onClick={restart}>다시 연습</button>
   </div>
 
@@ -151,14 +177,17 @@ function VerbQuiz({ mode }: { mode: VerbMode }) {
         data-result={selected === undefined ? undefined : choice === question.answer ? 'correct' : choice === selected ? 'incorrect' : undefined}
         onClick={() => {
           select(choice)
-          if (choice === question.answer) setCorrect(correct + 1)
+          if (choice === question.answer) setCorrect(total => total + 1)
+          else if (question.wrongNotes?.[choice]) setMistakes(previous => [...previous, { index, choice }])
         }}>{choice}</button>)}
     </div>
     {speech.error && <p role="alert">{speech.error}</p>}
     {selected !== undefined && <div className="stack">
       <div role="status">
-        <strong>{selected === question.answer ? '맞았어요.' : <>정답은 <span lang={mode === 'groups' ? 'ko' : 'ja'}>{question.answer}</span>예요.</>}</strong>
-        <p className="muted">{question.note}</p>
+        {selected !== question.answer && question.wrongNotes?.[selected]
+          ? <VerbCorrection question={question} choice={selected} />
+          : <><strong>{selected === question.answer ? '맞았어요.' : <>정답은 <span lang="ko">{question.answer}</span>예요.</>}</strong>
+            <p className="muted">{question.note}</p></>}
       </div>
       <div className="action-row">
         <button type="button" className="action" onClick={() => void speech.play(question.spoken)}>발음 듣기</button>
