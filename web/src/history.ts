@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { normalizeCustomCard, validCustomCard, type CustomCard, type CustomCardDraft, type CustomCardKind } from './customCards'
 import { kanaById } from './data/extended'
 import { isSuccess, modes, type Attempt, type Skill } from './study'
 import { vocabularyById, type VocabularyAttempt, type VocabularyBookmark, type VocabularyMark } from './vocabularyStudy'
@@ -67,13 +68,16 @@ function rebuildProgress(attempts: Attempt[]) {
 }
 
 let connection: Promise<IDBDatabase> | undefined
-const stores = ['attempts', 'progress', 'vocabularyAttempts', 'vocabularyBookmarks']
+const historyStores = ['attempts', 'progress', 'vocabularyAttempts', 'vocabularyBookmarks']
+const stores = [...historyStores, 'customCards']
 function database() {
   if (connection) return connection
   connection = new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open('kana-master', 4)
+    const request = indexedDB.open('kana-master', 5)
     let blocked = false
     request.onupgradeneeded = event => {
+      request.result.createObjectStore('customCards', { keyPath: 'id' })
+      if (event.oldVersion >= 4) return
       request.result.createObjectStore('vocabularyBookmarks', { keyPath: 'wordId' })
       if (event.oldVersion >= 3) return
       request.result.createObjectStore('vocabularyAttempts', { keyPath: 'id' })
@@ -124,14 +128,13 @@ function done(transaction: IDBTransaction) {
   })
 }
 
-async function readHistory() {
-  const db = await database()
-  const transaction = db.transaction(stores)
+async function readHistory(transaction?: IDBTransaction) {
+  const source = transaction ?? (await database()).transaction(historyStores)
   const [attempts, progress, vocabularyAttempts, vocabularyBookmarks] = await Promise.all([
-    result<Attempt[]>(transaction.objectStore('attempts').getAll()),
-    result<SkillProgress[]>(transaction.objectStore('progress').getAll()),
-    result<VocabularyAttempt[]>(transaction.objectStore('vocabularyAttempts').getAll()),
-    result<VocabularyBookmark[]>(transaction.objectStore('vocabularyBookmarks').getAll()),
+    result<Attempt[]>(source.objectStore('attempts').getAll()),
+    result<SkillProgress[]>(source.objectStore('progress').getAll()),
+    result<VocabularyAttempt[]>(source.objectStore('vocabularyAttempts').getAll()),
+    result<VocabularyBookmark[]>(source.objectStore('vocabularyBookmarks').getAll()),
   ])
   return { attempts, progress, vocabularyAttempts, vocabularyBookmarks }
 }
@@ -147,6 +150,57 @@ async function write(update: (transaction: IDBTransaction) => Promise<void>) {
     throw error
   }
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(changed))
+}
+
+export async function readCustomCards() {
+  const db = await database()
+  const cards = await result<CustomCard[]>(db.transaction('customCards').objectStore('customCards').getAll())
+  return cards.sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
+}
+
+export async function saveCustomCard(kind: CustomCardKind, draft: CustomCardDraft, id?: string) {
+  const content = normalizeCustomCard(draft)
+  const cardId = id ?? 'custom-' + crypto.randomUUID()
+  await write(async transaction => {
+    const cards = transaction.objectStore('customCards')
+    const previous = id ? await result<CustomCard | undefined>(cards.get(id)) : undefined
+    if (id && previous?.kind !== kind) throw Error('편집할 카드를 찾을 수 없어요. 목록을 다시 열어 주세요.')
+    const updatedAt = Math.max(Date.now(), (previous?.updatedAt ?? 0) + 1)
+    await result(cards.put({ ...content, id: cardId, kind, createdAt: previous?.createdAt ?? updatedAt, updatedAt } satisfies CustomCard))
+  })
+  return cardId
+}
+
+export async function deleteCustomCard(id: string) {
+  await write(async transaction => { await result(transaction.objectStore('customCards').delete(id)) })
+}
+
+export function useCustomCards(enabled = true) {
+  const [state, setState] = useState<{ cards: CustomCard[]; loading: boolean; error: string }>(
+    { cards: [], loading: true, error: '' },
+  )
+  useEffect(() => {
+    if (!enabled) return
+    let active = true
+    let request = 0
+    const refresh = () => {
+      const version = ++request
+      void readCustomCards().then(cards => {
+        if (active && version === request) setState({ cards, loading: false, error: '' })
+      }).catch(() => {
+        if (active && version === request) setState(previous => ({ ...previous, loading: false, error: '내 카드를 읽을 수 없어요.' }))
+      })
+    }
+    refresh()
+    window.addEventListener(changed, refresh)
+    window.addEventListener('focus', refresh)
+    return () => {
+      active = false
+      window.removeEventListener(changed, refresh)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [enabled])
+  return state
 }
 
 export async function saveVocabularyAttempt(attempt: VocabularyAttempt) {
@@ -251,28 +305,35 @@ function validVocabularyBookmark(value: unknown): value is VocabularyBookmark {
 }
 
 function readBackup(text: string) {
-  let data: { version?: unknown; attempts?: unknown; vocabularyAttempts?: unknown; vocabularyBookmarks?: unknown }
+  let data: { version?: unknown; attempts?: unknown; vocabularyAttempts?: unknown; vocabularyBookmarks?: unknown; customCards?: unknown }
   try { data = JSON.parse(text) } catch { throw Error('JSON 백업 파일을 읽을 수 없어요.') }
   if (!data || data.version !== 1 || !Array.isArray(data.attempts) || !data.attempts.every(validAttempt)
     || (data.vocabularyAttempts !== undefined
       && (!Array.isArray(data.vocabularyAttempts) || !data.vocabularyAttempts.every(validVocabularyAttempt)))
     || (data.vocabularyBookmarks !== undefined
-      && (!Array.isArray(data.vocabularyBookmarks) || !data.vocabularyBookmarks.every(validVocabularyBookmark)))) {
+      && (!Array.isArray(data.vocabularyBookmarks) || !data.vocabularyBookmarks.every(validVocabularyBookmark)))
+    || (data.customCards !== undefined
+      && (!Array.isArray(data.customCards) || !data.customCards.every(validCustomCard)))) {
     throw Error('지원하지 않거나 손상된 학습 기록 파일이에요.')
   }
   return {
     attempts: data.attempts as Attempt[],
     vocabularyAttempts: (data.vocabularyAttempts ?? []) as VocabularyAttempt[],
     vocabularyBookmarks: (data.vocabularyBookmarks ?? []) as VocabularyBookmark[],
+    customCards: (data.customCards ?? []) as CustomCard[],
   }
 }
 
 export const parseBackup = (text: string) => readBackup(text).attempts
 
 export async function exportHistory() {
-  const { attempts, vocabularyAttempts, vocabularyBookmarks } = await readHistory()
+  const db = await database()
+  const transaction = db.transaction(stores)
+  const [{ attempts, vocabularyAttempts, vocabularyBookmarks }, customCards] = await Promise.all([
+    readHistory(transaction), result<CustomCard[]>(transaction.objectStore('customCards').getAll()),
+  ])
   return JSON.stringify({ version: 1, attempts, ...(vocabularyAttempts.length ? { vocabularyAttempts } : {}),
-    ...(vocabularyBookmarks.length ? { vocabularyBookmarks } : {}) }, null, 2)
+    ...(vocabularyBookmarks.length ? { vocabularyBookmarks } : {}), ...(customCards.length ? { customCards } : {}) }, null, 2)
 }
 
 export async function importHistory(text: string) {
@@ -308,6 +369,16 @@ export async function importHistory(text: string) {
         if ((saved.get(mark.wordId)?.updatedAt ?? -1) >= mark.updatedAt) continue
         marks.put(mark)
         saved.set(mark.wordId, mark)
+        added++
+      }
+    }
+    if (imported.customCards.length) {
+      const cards = transaction.objectStore('customCards')
+      for (const card of imported.customCards) {
+        const previous = await result<CustomCard | undefined>(cards.get(card.id))
+        if (previous && previous.updatedAt >= card.updatedAt) continue
+        const { id, kind, createdAt, updatedAt } = card
+        await result(cards.put({ ...normalizeCustomCard(card), id, kind, createdAt, updatedAt } satisfies CustomCard))
         added++
       }
     }

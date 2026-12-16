@@ -762,3 +762,13 @@ summary { min-height: 44px; align-content: center; cursor: pointer; font-weight:
 .verb-correction-example { padding-top: .25rem; color: var(--sage); font-weight: 650; overflow-wrap: anywhere; }
 .verb-review { padding: 0; list-style: none; }
 .verb-review > li h3 { margin: .2rem 0 .4rem; }
+
+.managed-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .55rem; margin-block: .7rem; }
+.managed-toolbar label, .managed-editor label { display: grid; gap: .25rem; }
+.managed-editor label small, .managed-cards .muted { color: var(--muted); }
+.managed-preview { background: var(--sage-light); overflow-wrap: anywhere; }
+.managed-preview h3 { font-weight: 750; }
+.managed-preview strong, .managed-cards li strong { font-size: 1.25rem; overflow-wrap: anywhere; }
+.managed-cards { list-style: none; padding: 0; }
+.managed-cards li { overflow-wrap: anywhere; }
+.managed-notice { color: var(--sage); margin-bottom: .6rem; }

@@ -1,4 +1,5 @@
 import { practiceKana, words } from './data/extended'
+import type { CustomCard } from './customCards'
 import { exampleForKana, sentenceExamples, wordExamples } from './data/memorizeExamples'
 import { vocabulary, vocabularyCategories, type StudyExample, type VocabularyCategory } from './data/vocabulary'
 import { pitchAccentFor, pitchMoras } from './pitchModel'
@@ -27,6 +28,7 @@ export interface MemorizeSettings {
   vocabularyCount?: string
   countingCount?: string
   countingLesson?: string
+  customOnly?: boolean
 }
 
 export interface MemoryItem {
@@ -146,6 +148,7 @@ export function countingMemoryPool(lesson: string | undefined, prompt: MemoryPro
 
 export function memoryPool(
   topic: MemoryTopic, prompt: MemoryPrompt, includeExtended: boolean, category: VocabularySelection = 'all', countingLesson?: string,
+  customCards: readonly CustomCard[] = [], customOnly = false,
 ): MemoryItem[] {
   if (topic === 'counting') return countingMemoryPool(countingLesson, prompt)
   if (topic === 'vocabulary') {
@@ -153,10 +156,13 @@ export function memoryPool(
     return prompt === 'audio' ? distinctAudioCards(items) : items
   }
   if (topic === 'words' || topic === 'sentences') {
+    const ownCards = customCards.filter(card => card.kind === topic)
+    if (customOnly) return ownCards
     const examples = topic === 'words' ? wordExamples : sentenceExamples
-    return (topic === 'words' ? words : sentences).map(([glyph, korean, meaning, romaji], index) => ({
+    const included = (topic === 'words' ? words : sentences).map(([glyph, korean, meaning, romaji], index) => ({
       id: `${topic}-${index}`, glyph, korean, romaji, meaning, example: examples[glyph],
     }))
+    return [...included, ...ownCards]
   }
 
   const seenSounds = new Set<string>()
@@ -170,8 +176,8 @@ export function memoryPool(
     .map(entry => ({ ...entry, kanaId: entry.id, example: exampleForKana(entry) }))
 }
 
-export const memoryReading = (item: MemoryItem) => `${item.korean}(${item.romaji})`
-export const memorySpeechText = (item: MemoryItem) => item.kana || item.glyph
+export const memoryReading = (item: Pick<MemoryItem, 'korean' | 'romaji'>) => item.korean && item.romaji ? `${item.korean}(${item.romaji})` : item.korean || item.romaji
+export const memorySpeechText = (item: Pick<MemoryItem, 'kana' | 'glyph'>) => item.kana || item.glyph
 export const spokenMeaning = (meaning: string) => meaning.replace(/\([^()]*\)|（[^（）]*）/gu, ' ')
   .replace(/\s+/gu, ' ').replace(/\s+([,.!?·])/gu, '$1').trim()
 export const memoryDeck = (pool: readonly MemoryItem[], count: number, randomized = true) =>

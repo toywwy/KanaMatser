@@ -7,6 +7,7 @@ import {
   type SkillProgress,
 } from './history'
 import { usePreferences } from './preferences'
+import { customCardTitles } from './customCards'
 import { useJapaneseVoices, useSpeech } from './speech'
 import { isSuccess, type Attempt, type Mode, type Skill } from './study'
 import { distinctAudioCards, memoryDeck, type MemorySetup } from './memorize'
@@ -305,7 +306,15 @@ export function SettingsPage() {
           {speech.error && <p role="alert">{speech.error}</p>}
         </section>
         <section className="surface stack">
-          <h2>학습 기록</h2>
+          <h2>내 암기 카드</h2>
+          <div className="action-row">
+            <Link className="action" to="/settings/cards/words">{customCardTitles.words}</Link>
+            <Link className="action" to="/settings/cards/sentences">{customCardTitles.sentences}</Link>
+          </div>
+        </section>
+        <section className="surface stack">
+          <h2>백업과 학습 기록</h2>
+          <p>학습 기록과 직접 추가한 카드를 JSON으로 옮길 수 있어요.</p>
           <div className="action-row">
             <button className="action" type="button" disabled={busy} onClick={() => void action(async () => {
               const data = await exportHistory()
@@ -322,7 +331,7 @@ export function SettingsPage() {
               onChange={event => {
                 const file = event.target.files?.[0]
                 event.target.value = ''
-                if (file) void action(async () => `${await importHistory(await file.text())}개의 새 기록을 가져왔어요.`)
+                if (file) void action(async () => `${await importHistory(await file.text())}개 항목을 가져왔어요.`)
               }} /></label>
             <button className="action danger" type="button" disabled={busy} onClick={() => confirm.current?.showModal()}>학습 기록 초기화</button>
           </div>
@@ -333,7 +342,7 @@ export function SettingsPage() {
               return '백업 JSON을 복사했어요.'
             })}>복사</button>
             <button className="action" type="button" disabled={!backup.trim() || busy} onClick={() => void action(async () =>
-              `${await importHistory(backup)}개의 새 기록을 가져왔어요.`)}>붙여넣은 기록 가져오기</button>
+              `${await importHistory(backup)}개 항목을 가져왔어요.`)}>붙여넣은 기록 가져오기</button>
           </div>
           {notice && <p role="status">{notice}</p>}
         </section>

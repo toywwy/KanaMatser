@@ -1,7 +1,8 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type FormEvent, type PointerEvent } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { vocabularyCategories, vocabularyGroups, type VocabularyCategory } from './data/vocabulary'
-import { saveAttempt, saveVocabularyAttempt, useVocabularyBookmarks } from './history'
+import { saveAttempt, saveVocabularyAttempt, useCustomCards, useVocabularyBookmarks } from './history'
+import { customCardTitles } from './customCards'
 import {
   countingMemoryPool, distinctAudioCards, markMemoryCard, memoryDeck, memoryPool, memoryReading, memorySpeechText, memorySwipe, memoryTap, memoryTopics,
   parseVocabularyCategories, searchVocabulary, spokenMeaning, startMemoryRound,
@@ -25,12 +26,15 @@ type MemoryFeedback = 'known' | 'unknown'
 function CardExample({ item, prompt, shown, showReading = shown, heading = '예문' }: {
   item: MemoryItem; prompt: MemoryPrompt; shown: boolean; showReading?: boolean; heading?: string
 }) {
-  const japanese = <ExampleLine text={item.example.japanese}
+  const japanese = item.example.japanese && <ExampleLine text={item.example.japanese}
     highlight={item.kanaId ? item.glyph : undefined} showReading={showReading} />
-  const korean = <p className="muted" lang="ko">{item.example.korean}</p>
+  const korean = item.example.korean && <p className="muted" lang="ko">{item.example.korean}</p>
+  const first = prompt === 'glyph' ? japanese : korean
+  const second = prompt === 'glyph' ? korean : japanese
+  if (!first && !(shown && second)) return null
   return <aside className="surface memorize-example" aria-label={heading}>
     <h2>{heading}</h2>
-    {prompt === 'glyph' ? <>{japanese}{shown && korean}</> : <>{korean}{shown && japanese}</>}
+    {first}{shown && second}
   </aside>
 }
 
@@ -154,7 +158,8 @@ function MemoryCard({ item, topic, prompt, feedback, priorGrade, previous, next,
               <span className={`memorize-face${shown ? ' memorize-answer' : ''}`} aria-live="polite">
                 <strong lang={displayJapanese ? 'ja' : 'ko'}>{cardText}</strong>
                 {shown && !item.kanaId && <PitchAccent glyph={item.glyph} romaji={item.romaji} reading={item.kana} />}
-                <span className="exercise-answer">{shown ? memoryReading(item) : ready ? '가운데를 눌러 정답 보기' : '오른쪽 위 버튼으로 발음 듣기'}</span>
+                {shown ? memoryReading(item) && <span className="exercise-answer">{memoryReading(item)}</span>
+                  : <span className="exercise-answer">{ready ? '가운데를 눌러 정답 보기' : '오른쪽 위 버튼으로 발음 듣기'}</span>}
                 {shown && !!item.alternateReadings?.length && <small lang="ja">{item.alternateReadings.join('・')}</small>}
                 {shown && item.meaning && <span>{item.meaning}</span>}
               </span>
@@ -382,7 +387,7 @@ function AutoplayCard({ item, prompt, topic, alwaysShow }: {
         </strong>
         {shown ? <>
           {!item.kanaId && <PitchAccent glyph={item.glyph} romaji={item.romaji} reading={item.kana} />}
-          <span className="exercise-answer">{memoryReading(item)}</span>
+          {memoryReading(item) && <span className="exercise-answer">{memoryReading(item)}</span>}
           {!!item.alternateReadings?.length && <small lang="ja">{item.alternateReadings.join('・')}</small>}
           {item.meaning && <span>{item.meaning}</span>}
         </> : <span className="exercise-answer">눌러서 정답 보기</span>}
@@ -626,14 +631,18 @@ export function MemorizePage({ referenceOpen = false }: { referenceOpen?: boolea
   const params = new URLSearchParams(location.search)
   const view = params.get('view')
   const showingList = view === 'vocabulary'
-  const { topic, prompt, extended, category, count, vocabularyCount, countingCount, countingLesson } = preferences.memorizeSetup
+  const { topic, prompt, extended, category, count, vocabularyCount, countingCount, countingLesson, customOnly = false } = preferences.memorizeSetup
   const categories = parseVocabularyCategories(category)
   const isVocabulary = topic === 'vocabulary'
   const isCounting = topic === 'counting'
-  const pool = useMemo(() => memoryPool(topic, prompt, extended, category, countingLesson), [topic, prompt, extended, category, countingLesson])
+  const hasPersonalCards = topic === 'words' || topic === 'sentences'
+  const { cards, loading: cardsLoading, error: cardsError } = useCustomCards(hasPersonalCards && !setup)
+  const pool = useMemo(() => memoryPool(topic, prompt, extended, category, countingLesson, cards, customOnly),
+    [topic, prompt, extended, category, countingLesson, cards, customOnly])
   const currentCount = isCounting ? countingCount ?? String(pool.length) : isVocabulary ? vocabularyCount ?? String(pool.length) : count
   const selected = currentCount === '' ? '' : Math.min(Number(currentCount), pool.length)
-  const canStart = typeof selected === 'number' && Number.isInteger(selected) && selected > 0
+  const waitingForCards = hasPersonalCards && cardsLoading
+  const canStart = !waitingForCards && typeof selected === 'number' && Number.isInteger(selected) && selected > 0
   const isKana = isKanaTopic(topic)
 
   function updateSetup(patch: Partial<MemorizeSettings>) {
@@ -699,16 +708,21 @@ export function MemorizePage({ referenceOpen = false }: { referenceOpen?: boolea
             <optgroup label="숫자·시간">{countingLessons.filter(lesson => lesson.group === 'time').map(lesson =>
               <option value={lesson.id} key={lesson.id}>{lesson.unit} · {lesson.title}</option>)}</optgroup>
           </select></label>}
+          {hasPersonalCards && <label>카드 범위<select value={customOnly ? 'custom' : 'all'}
+            onChange={event => updateSetup({ customOnly: event.target.value === 'custom' })}>
+            <option value="all">전체 카드</option>
+            <option value="custom">내 카드만</option>
+          </select></label>}
           <label>카드 앞면<select value={prompt} onChange={event => updateSetup({ prompt: event.target.value as MemoryPrompt })}>
             <option value="glyph">글자 보기</option>
             <option value="audio">소리 듣기</option>
             {!isKana && <option value="meaning">뜻 먼저 보기</option>}
           </select></label>
           <label>처음 나올 카드 수
-            <input className="answer-input" type="number" inputMode="numeric" min={1} max={pool.length} required
+            <input className="answer-input" type="number" inputMode="numeric" min={1} max={Math.max(1, pool.length)} required disabled={!pool.length || waitingForCards}
               value={selected} onChange={event => updateCount(event.target.value)} />
           </label>
-          <button type="button" className="action memorize-count" onClick={() => updateCount(String(pool.length))}>전체 {pool.length}개</button>
+          <button type="button" className="action memorize-count" disabled={!pool.length || waitingForCards} onClick={() => updateCount(String(pool.length))}>전체 {pool.length}개</button>
           <button type="button" className="action memorize-toggle" role="switch" aria-label="무작위 출제"
             aria-checked={preferences.shuffleMemorizeCards}
             onClick={() => updatePreferences({ shuffleMemorizeCards: !preferences.shuffleMemorizeCards })}>
@@ -744,6 +758,12 @@ export function MemorizePage({ referenceOpen = false }: { referenceOpen?: boolea
           <button type="submit" className="action primary" disabled={!canStart}>암기 시작</button>
           <button type="button" className="action" disabled={!canStart} onClick={() => start(true)}>자동 재생 시작</button>
         </div>
+        {hasPersonalCards && <>
+          {cardsError && <p role="alert">{cardsError}</p>}
+          {waitingForCards && <p role="status">내 카드를 불러오는 중이에요.</p>}
+          {customOnly && !pool.length && !waitingForCards && !cardsError && <p>추가한 카드가 아직 없어요.</p>}
+          <Link className="action" to={'/settings/cards/' + topic}>{customCardTitles[topic]}</Link>
+        </>}
         {isCounting && <Link className="action" to={countingLesson ? { search: '?view=counting&lesson=' + encodeURIComponent(countingLesson) } : '?view=counting'}>조수사 읽기표</Link>}
         {isVocabulary && <button type="button" className="action" onClick={() => {
           const params = new URLSearchParams({ view: 'vocabulary', category: categories.join(',') })

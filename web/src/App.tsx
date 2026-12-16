@@ -5,6 +5,7 @@ import { Link, NavLink, Route, Routes, useLocation, useNavigate, type Location }
 import { KanaChart, KanaReference } from './KanaChart'
 import type { Script } from './data/kana'
 import { GamesPage } from './GamesPage'
+import { CustomCardsPage } from './CustomCardsPage'
 import { useHistory } from './history'
 import { MemorizePage } from './MemorizePage'
 import { ParticleGuide, ParticleReference } from './ParticleGuide'
@@ -159,6 +160,8 @@ export function App() {
           <Route path="/review" element={<ReviewPage />} />
           <Route path="/stats" element={<StatsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/settings/cards/words" element={<CustomCardsPage key="words" kind="words" />} />
+          <Route path="/settings/cards/sentences" element={<CustomCardsPage key="sentences" kind="sentences" />} />
           <Route path="/games" element={<GamesPage />} />
           <Route path="/writing" element={<WritingPage />} />
           <Route path="/words" element={<WordsPage />} />
@@ -167,7 +170,7 @@ export function App() {
       </main>
       <nav className="bottom-nav grid grid-cols-5" aria-label="주요 메뉴">
         {navigation.map(({ path, label, icon }) => (
-          <NavLink end to={path} key={path}>
+          <NavLink end={path !== '/settings'} to={path} key={path}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"
               strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d={icon} />
