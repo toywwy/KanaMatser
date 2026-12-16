@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { vocabulary, vocabularyCategories, type VocabularyCategory } from './data/vocabulary'
+import { retiredVocabulary, vocabulary, vocabularyCategories, type VocabularyCategory } from './data/vocabulary'
 import {
   distinctAudioCards, markMemoryCard, memoryDeck, memoryPool, memoryReading, memorySpeechText, memorySwipe, memoryTap,
   parseVocabularyCategories, searchVocabulary, spokenMeaning, startMemoryRound,
@@ -15,11 +15,22 @@ describe('암기 카드', () => {
     expect(spokenMeaning('남자, 남성')).toBe('남자, 남성')
     for (const word of vocabulary) expect(spokenMeaning(word.meaning)).not.toMatch(/[()（）]/u)
   })
-  it('私 카드는 한자 표기를 유지하면서 지정한 일본어 읽기를 재생한다', () => {
+  it('기초 단어장 전체의 발음에 저장된 읽기를 사용한다', () => {
+    for (const card of vocabulary) {
+      expect(card.kana.trim(), card.id).not.toBe('')
+      expect(memorySpeechText(card), card.id).toBe(card.kana)
+    }
     const word = memoryPool('vocabulary', 'audio', false, 'people').find(item => item.glyph === '私')!
     expect(memoryReading(word)).toBe('와타시(watashi)')
     expect(memorySpeechText(word)).toBe('わたし')
-    expect(memorySpeechText(searchVocabulary('home', '箸')[0])).toBe('箸')
+    expect(memorySpeechText(searchVocabulary('home', '箸')[0])).toBe('はし')
+    expect(memorySpeechText(searchVocabulary('time', '明日')[0])).toBe('あした')
+  })
+  it('저장된 읽기가 없으면 일본어 원래 표기를 재생한다', () => {
+    const [retired] = retiredVocabulary.filter(card => !card.kana)
+    expect(memorySpeechText(retired)).toBe(retired.glyph)
+    const [kana] = memoryPool('katakana', 'glyph', false)
+    expect(memorySpeechText(kana)).toBe(kana.glyph)
   })
   it('숫자·수량 18개를 카드에 적힌 가나 읽기로 재생한다', () => {
     const cards = memoryPool('vocabulary', 'glyph', false, 'numbers')

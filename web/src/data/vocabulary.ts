@@ -18,7 +18,6 @@ export const vocabularyGroups = Object.keys(vocabularyCategories) as VocabularyC
 export interface StudyExample { japanese: string; korean: string }
 type WordEntry = readonly [
   number: number, glyph: string, kana: string, korean: string, romaji: string, meaning: string, japanese: string, translation: string,
-  speakReading?: true,
 ]
 
 // Headwords, readings, meanings and order follow Kotoba Notebook.
@@ -44,7 +43,7 @@ const entries = {
     [23, "いいえ", "いいえ", "이이에", "iie", "아니요", "いいえ、{違|ちが}います。", "아니요, 달라요."],
   ],
   people: [
-    [19, "私", "わたし", "와타시", "watashi", "나, 저", "{私|わたし}は{韓国|かんこく}から{来|き}ました。", "저는 한국에서 왔어요.", true],
+    [19, "私", "わたし", "와타시", "watashi", "나, 저", "{私|わたし}は{韓国|かんこく}から{来|き}ました。", "저는 한국에서 왔어요."],
     [20, "あなた", "あなた", "아나타", "anata", "당신, 너", "これはあなたの{傘|かさ}ですか。", "이건 당신 우산인가요?"],
     [12, "友達", "ともだち", "토모다치", "tomodachi", "친구", "{友達|ともだち}と{映画|えいが}を{見|み}ます。", "친구와 영화를 봐요."],
     [13, "先生", "せんせい", "센세이", "sensei", "선생님", "{田中|たなか}{先生|せんせい}は{日本語|にほんご}を{教|おし}えています。", "다나카 선생님은 일본어를 가르치세요."],
@@ -344,9 +343,8 @@ const retired: Partial<Record<VocabularyCategory, WordEntry[]>> = {
 }
 
 function wordFromEntry(category: VocabularyCategory, entry: WordEntry) {
-  const [number, glyph, kana, korean, romaji, meaning, japanese, translation, speakReading] = entry
+  const [number, glyph, kana, korean, romaji, meaning, japanese, translation] = entry
   return { id: `vocab-${category}-${number}`, category, glyph, kana, korean, romaji, meaning,
-    speechText: speakReading || category === 'numbers' ? kana : undefined,
     example: { japanese, korean: translation } }
 }
 
