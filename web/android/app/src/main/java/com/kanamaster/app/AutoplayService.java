@@ -10,6 +10,7 @@ import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.media.MediaMetadata;
+import android.media.MediaPlayer;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.os.Handler;
@@ -20,6 +21,9 @@ import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
 import com.getcapacitor.JSObject;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
 import java.util.Locale;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -42,7 +46,10 @@ public class AutoplayService extends Service {
     private final Runnable timeout = this::speechTimedOut;
 
     private TextToSpeech engine;
+    private File speechFile;
+    private MediaPlayer player;
     private AudioManager audio;
+    private AudioAttributes attributes;
     private AudioOutput audioOutput;
     private AudioFocusRequest focus;
     private boolean ownsFocus;
@@ -71,7 +78,7 @@ public class AutoplayService extends Service {
         notifications.createNotificationChannel(new NotificationChannel(CHANNEL, "암기 카드 자동 재생", NotificationManager.IMPORTANCE_LOW));
         wakeLock = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "KanaMaster:autoplay");
         wakeLock.setReferenceCounted(false);
-        AudioAttributes attributes = new AudioAttributes.Builder()
+        attributes = new AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
         audio = getSystemService(AudioManager.class);
@@ -98,10 +105,9 @@ public class AutoplayService extends Service {
             engineReady = status == TextToSpeech.SUCCESS;
             engineFailed = !engineReady;
             if (engineReady) {
-                engine.setAudioAttributes(attributes);
                 engine.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                     @Override public void onStart(String id) {}
-                    @Override public void onDone(String id) { handler.post(() -> finishSpeech(id, true)); }
+                    @Override public void onDone(String id) { handler.post(() -> playSpeech(id)); }
                     @Override public void onError(String id) { handler.post(() -> finishSpeech(id, false)); }
                 });
             }
@@ -205,10 +211,44 @@ public class AutoplayService extends Service {
             }
         }
         engine.setSpeechRate((float) rate);
-        if (engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, utterance) == TextToSpeech.ERROR) {
-            finishSpeech(utterance, false);
-        } else {
+        try {
+            speechFile = File.createTempFile("autoplay-", ".wav", getCacheDir());
+            if (engine.synthesizeToFile(text, null, speechFile, utterance) == TextToSpeech.SUCCESS) {
+                handler.postDelayed(timeout, 15_000L);
+                return;
+            }
+        } catch (IOException error) {
+            // Use the same recovery as a synthesis failure.
+        }
+        finishSpeech(utterance, false);
+    }
+
+    private void playSpeech(String id) {
+        if (id == null || !id.equals(utterance) || speechFile == null) return;
+        handler.removeCallbacks(timeout);
+        // Android routes media buttons using the UID that plays audio. TTS playback
+        // would use the voice engine's UID, so play the synthesized file in this app.
+        try (FileInputStream input = new FileInputStream(speechFile)) {
+            player = new MediaPlayer();
+            player.setAudioAttributes(attributes);
+            player.setDataSource(input.getFD());
+            player.setOnPreparedListener(prepared -> {
+                if (prepared != player) return;
+                try {
+                    prepared.start();
+                } catch (IllegalStateException error) {
+                    finishSpeech(id, false);
+                }
+            });
+            player.setOnCompletionListener(completed -> finishSpeech(id, true));
+            player.setOnErrorListener((failed, what, extra) -> {
+                finishSpeech(id, false);
+                return true;
+            });
+            player.prepareAsync();
             handler.postDelayed(timeout, 15_000L);
+        } catch (IOException | RuntimeException error) {
+            finishSpeech(id, false);
         }
     }
 
@@ -221,6 +261,7 @@ public class AutoplayService extends Service {
         if (id == null || !id.equals(utterance)) return;
         utterance = null;
         handler.removeCallbacks(timeout);
+        releaseSpeechAudio();
         if (!ok) {
             engine.stop();
             if (!korean) { failJapanese(); return; }
@@ -290,6 +331,18 @@ public class AutoplayService extends Service {
         handler.removeCallbacks(timeout);
         handler.removeCallbacks(next);
         if (engine != null) engine.stop();
+        releaseSpeechAudio();
+    }
+
+    private void releaseSpeechAudio() {
+        if (player != null) {
+            player.release();
+            player = null;
+        }
+        if (speechFile != null) {
+            speechFile.delete();
+            speechFile = null;
+        }
     }
 
     private void releasePlayback() {
