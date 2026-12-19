@@ -1,0 +1,70 @@
+{
+  "date": "2026-12-19",
+  "topics": [
+    "Five Guys",
+    "San Diego beach"
+  ],
+  "language": "en",
+  "entries": [
+    {
+      "sentence": "The best thing I ate was a Five Guys burger.",
+      "meaning_ko": "내가 먹은 것 중 가장 맛있었던 건 파이브가이즈 버거였어.",
+      "grammar_ko": "The best thing I ate was ~ : 내가 먹은 것 중 가장 좋았던 것은 ~"
+    },
+    {
+      "sentence": "I'd never tried Five Guys before.",
+      "meaning_ko": "그전에는 파이브가이즈를 먹어본 적이 없었어.",
+      "grammar_ko": "과거의 특정 시점보다 이전 경험에는 과거완료(had never tried)를 사용."
+    },
+    {
+      "sentence": "I really like burger chains.",
+      "meaning_ko": "나는 햄버거 프랜차이즈를 정말 좋아해.",
+      "grammar_ko": "chains는 여러 지점을 운영하는 체인점을 의미."
+    },
+    {
+      "sentence": "I can't even explain how good it was.",
+      "meaning_ko": "얼마나 맛있었는지 말로 설명도 못 하겠어.",
+      "grammar_ko": "how + 형용사 + 주어 + 동사: 얼마나 ~한지."
+    },
+    {
+      "sentence": "It was even better than I expected.",
+      "meaning_ko": "기대했던 것보다 훨씬 좋았어.",
+      "grammar_ko": "비교급 + than I expected: 기대했던 것보다 더 ~하다."
+    },
+    {
+      "sentence": "I really liked their sauces and all the toppings.",
+      "meaning_ko": "소스와 다양한 토핑이 정말 마음에 들었어.",
+      "grammar_ko": "liked는 과거 경험, toppings는 버거에 추가하는 재료."
+    },
+    {
+      "sentence": "Off the top of my head, Five Guys is the only place I can think of.",
+      "meaning_ko": "지금 당장 생각나는 곳은 파이브가이즈밖에 없어.",
+      "grammar_ko": "off the top of my head: 깊이 생각하지 않고 바로 떠오르는 대로."
+    },
+    {
+      "sentence": "My favorite place was a beach in San Diego, but I can't remember the name.",
+      "meaning_ko": "가장 좋았던 장소는 샌디에이고의 해변인데 이름이 기억나지 않아.",
+      "grammar_ko": "favorite 앞에는 보통 most를 붙이지 않음."
+    },
+    {
+      "sentence": "Could you help me remember the name?",
+      "meaning_ko": "이름을 기억해 내도록 도와줄래?",
+      "grammar_ko": "help + 사람 + 동사원형: 누군가 ~하도록 돕다."
+    },
+    {
+      "sentence": "San Francisco and Los Angeles were too crowded for me.",
+      "meaning_ko": "샌프란시스코와 로스앤젤레스는 나에게 너무 붐볐어.",
+      "grammar_ko": "too + 형용사 + for me: 나에게는 지나치게 ~하다."
+    },
+    {
+      "sentence": "I saw some people sightseeing there, and they looked so relaxed and refreshed that I started to feel the same way.",
+      "meaning_ko": "관광객들이 편안하고 상쾌해 보여서 나도 덩달아 그렇게 느끼기 시작했어.",
+      "grammar_ko": "so + 형용사 + that + 절: 너무 ~해서 ...하다."
+    },
+    {
+      "sentence": "Their mood rubbed off on me.",
+      "meaning_ko": "그 사람들의 분위기가 나한테도 옮았어.",
+      "grammar_ko": "rub off on + 사람: 기분, 습관, 태도 등이 전해지다."
+    }
+  ]
+}
