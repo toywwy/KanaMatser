@@ -1,0 +1,73 @@
+{
+  "date": "2026-12-19",
+  "topic": "Travel in California",
+  "language": "en",
+  "entries": [
+    {
+      "sentence": "I took a picture with the Golden Gate Bridge in the background.",
+      "meaning_ko": "금문교를 배경으로 사진을 찍었어.",
+      "grammar_ko": "with + 대상 + in the background: ~을 배경으로.",
+      "tags": [
+        "travel",
+        "photo"
+      ]
+    },
+    {
+      "sentence": "Everything was so far apart.",
+      "meaning_ko": "모든 곳이 서로 너무 멀리 떨어져 있었어.",
+      "grammar_ko": "far apart는 장소나 물건 사이의 거리가 멀다는 뜻.",
+      "tags": [
+        "distance"
+      ]
+    },
+    {
+      "sentence": "Los Angeles is so big that it's hard to get around.",
+      "meaning_ko": "로스앤젤레스는 너무 커서 돌아다니기가 어려워.",
+      "grammar_ko": "so + 형용사 + that + 절: 너무 ~해서 ...하다. get around는 이곳저곳 이동하다.",
+      "tags": [
+        "transportation"
+      ]
+    },
+    {
+      "sentence": "I went to Griffith Observatory twice in one day—once during the day and once at night.",
+      "meaning_ko": "그리피스 천문대에 하루에 두 번, 낮에 한 번 밤에 한 번 갔어.",
+      "grammar_ko": "twice in one day는 하루에 두 번. 과거 경험에는 went.",
+      "tags": [
+        "travel"
+      ]
+    },
+    {
+      "sentence": "I took a bus to Venice Beach, where there's an outdoor gym called Muscle Beach.",
+      "meaning_ko": "머슬비치라는 야외 체육관이 있는 베니스 비치까지 버스를 탔어.",
+      "grammar_ko": "where는 앞의 장소를 부연 설명하는 관계부사.",
+      "tags": [
+        "transportation"
+      ]
+    },
+    {
+      "sentence": "It took way too long.",
+      "meaning_ko": "시간이 너무 오래 걸렸어.",
+      "grammar_ko": "It took + 시간: 시간이 걸렸다. way too는 '너무'를 강하게 강조.",
+      "tags": [
+        "transportation"
+      ]
+    },
+    {
+      "sentence": "The days were really short because it was winter.",
+      "meaning_ko": "겨울이라 낮 시간이 정말 짧았어.",
+      "grammar_ko": "과거 여행을 설명할 때 were, was를 사용. days were short는 일조 시간이 짧다는 뜻.",
+      "tags": [
+        "weather"
+      ]
+    },
+    {
+      "sentence": "Do you know how long it took to get from the train station in LA to Venice Beach?",
+      "meaning_ko": "LA 기차역에서 베니스 비치까지 얼마나 걸렸는지 알아?",
+      "grammar_ko": "간접의문문은 how long + 주어 + 동사 어순.",
+      "tags": [
+        "question",
+        "transportation"
+      ]
+    }
+  ]
+}
