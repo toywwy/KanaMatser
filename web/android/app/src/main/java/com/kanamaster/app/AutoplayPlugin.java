@@ -6,6 +6,7 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.util.Locale;
 
 @CapacitorPlugin(name = "KanaAutoplay")
 public class AutoplayPlugin extends Plugin {
@@ -15,8 +16,8 @@ public class AutoplayPlugin extends Plugin {
     @Override
     public void load() {
         AutoplayService.setObserver(observer);
-        audioOutput = new AudioOutput(getContext(),
-            () -> notifyListeners("audioOutputDisconnected", new JSObject()));
+        audioOutput = new AudioOutput(getContext(), change -> notifyListeners("audioOutputChanged",
+            new JSObject().put("change", change.name().toLowerCase(Locale.ROOT))));
     }
 
     @Override

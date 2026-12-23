@@ -9,7 +9,7 @@ import {
   type MemorizeSettings, type MemoryItem, type MemoryPrompt, type MemorySetup, type MemoryTopic,
 } from './memorize'
 import { useSpeech } from './speech'
-import { isAndroid, useAndroidAutoplay, useAudioOutputDisconnect, useScreenOn } from './autoplayPlatform'
+import { isAndroid, useAndroidAutoplay, useAudioOutputChange, useScreenOn } from './autoplayPlatform'
 import { usePreferences } from './preferences'
 import { CountingCatalog } from './CountingCatalog'
 import { countingLessons } from './data/counting'
@@ -427,25 +427,31 @@ function MemoryAutoplay({ setup, reset, referenceOpen }: { setup: MemorySetup; r
   })
   const playing = phase === 'speaking' || phase === 'waiting'
   const pauseForReference = useRef(false)
+  const audioRouteChecking = useRef(false)
+  const [checkingAudioRoute, setCheckingAudioRoute] = useState(false)
   const controlReference = useEffectEvent(control)
   useScreenOn(preferences.keepAutoplayScreenOn && playing && !referenceOpen)
-  useAudioOutputDisconnect(() => {
-    pauseForReference.current = false
-    if (!background && playing) {
+  useAudioOutputChange(({ change }) => {
+    if (change === 'speaker') pauseForReference.current = false
+    if (background) return
+    if (change === 'checking' ? !playing : !audioRouteChecking.current) return
+    audioRouteChecking.current = change === 'checking'
+    setCheckingAudioRoute(audioRouteChecking.current)
+    if (playing && change !== 'external') {
       speech.stop()
-      setPhase('paused')
+      if (change === 'speaker') setPhase('paused')
     }
   })
 
   useEffect(() => {
-    if (background || referenceOpen || phase !== 'speaking') return
+    if (background || referenceOpen || checkingAudioRoute || phase !== 'speaking') return
     let active = true
-    void Promise.resolve().then(() => active && play(spokenText)).then(async played => {
-      if (active && played) await playAnswer(item.meaning)
-      if (active) setPhase(current => current === 'speaking' ? (played ? 'waiting' : 'paused') : current)
+    void Promise.resolve().then(() => active && !audioRouteChecking.current && play(spokenText)).then(async played => {
+      if (active && !audioRouteChecking.current && played) await playAnswer(item.meaning)
+      if (active && !audioRouteChecking.current) setPhase(current => current === 'speaking' ? (played ? 'waiting' : 'paused') : current)
     })
     return () => { active = false }
-  }, [background, index, spokenText, item.meaning, phase, referenceOpen])
+  }, [background, checkingAudioRoute, index, spokenText, item.meaning, phase, referenceOpen])
 
   useEffect(() => {
     if (!background) {
@@ -460,8 +466,9 @@ function MemoryAutoplay({ setup, reset, referenceOpen }: { setup: MemorySetup; r
   }, [background, playing, referenceOpen])
 
   useEffect(() => {
-    if (background || referenceOpen || phase !== 'waiting') return
+    if (background || referenceOpen || checkingAudioRoute || phase !== 'waiting') return
     const timer = window.setTimeout(() => {
+      if (audioRouteChecking.current) return
       if (last && !loopAutoplay) setPhase('complete')
       else {
         setIndex(last ? 0 : index + 1)
@@ -469,7 +476,7 @@ function MemoryAutoplay({ setup, reset, referenceOpen }: { setup: MemorySetup; r
       }
     }, autoplayDelaySeconds * 1000)
     return () => window.clearTimeout(timer)
-  }, [autoplayDelaySeconds, background, index, last, loopAutoplay, phase, referenceOpen])
+  }, [autoplayDelaySeconds, background, checkingAudioRoute, index, last, loopAutoplay, phase, referenceOpen])
 
   function move(delta: number) {
     if (background) { control(delta < 0 ? 'previous' : 'next'); return }

@@ -22,13 +22,14 @@ interface PlaybackState {
   error: string
 }
 type Control = 'play' | 'pause' | 'stop' | 'previous' | 'next'
+type AudioOutputChange = { change: 'checking' | 'external' | 'speaker' }
 
 const native = registerPlugin<{
   start(options: AutoplayOptions & { cards: AutoplaySpeech[]; session: string }): Promise<void>
   control(options: Partial<AutoplayOptions> & { action: Control | 'settings'; session: string }): Promise<void>
   setScreenOn(options: { enabled: boolean }): Promise<void>
   addListener(event: 'state', listener: (state: PlaybackState) => void): Promise<PluginListenerHandle>
-  addListener(event: 'audioOutputDisconnected', listener: () => void): Promise<PluginListenerHandle>
+  addListener(event: 'audioOutputChanged', listener: (event: AudioOutputChange) => void): Promise<PluginListenerHandle>
 }>('KanaAutoplay')
 
 const startError = 'Android에서 자동 재생을 시작하지 못했어요. 다시 시도해 주세요.'
@@ -87,13 +88,13 @@ export function useAndroidAutoplay(enabled: boolean, cards: AutoplaySpeech[], op
   return { state, control }
 }
 
-export function useAudioOutputDisconnect(onDisconnect: () => void) {
-  const disconnect = useEffectEvent(onDisconnect)
+export function useAudioOutputChange(onChange: (event: AudioOutputChange) => void) {
+  const change = useEffectEvent(onChange)
   useEffect(() => {
     if (!isAndroid) return
     let active = true
-    const subscription = native.addListener('audioOutputDisconnected', () => {
-      if (active) disconnect()
+    const subscription = native.addListener('audioOutputChanged', event => {
+      if (active) change(event)
     })
     void subscription.catch(() => {})
     return () => {

@@ -6,13 +6,13 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
-import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.media.MediaMetadata;
 import android.media.MediaPlayer;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
+import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
@@ -48,8 +48,8 @@ public class AutoplayService extends Service {
     private TextToSpeech engine;
     private File speechFile;
     private MediaPlayer player;
+    private boolean playerPrepared;
     private AudioManager audio;
-    private AudioAttributes attributes;
     private AudioOutput audioOutput;
     private AudioFocusRequest focus;
     private boolean ownsFocus;
@@ -78,13 +78,10 @@ public class AutoplayService extends Service {
         notifications.createNotificationChannel(new NotificationChannel(CHANNEL, "암기 카드 자동 재생", NotificationManager.IMPORTANCE_LOW));
         wakeLock = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "KanaMaster:autoplay");
         wakeLock.setReferenceCounted(false);
-        attributes = new AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_MEDIA)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
         audio = getSystemService(AudioManager.class);
-        audioOutput = new AudioOutput(this, this::pause);
+        audioOutput = new AudioOutput(this, this::onAudioRouteChange);
         focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-            .setAudioAttributes(attributes)
+            .setAudioAttributes(audioOutput.attributes())
             .setWillPauseWhenDucked(true)
             .setOnAudioFocusChangeListener(change -> { if (change < 0) pause(); }, handler)
             .build();
@@ -148,6 +145,7 @@ public class AutoplayService extends Service {
 
     private void start(JSONObject data) throws JSONException {
         cancelSpeech();
+        audioOutput.cancelCheck();
         session = data.getString("session");
         cards = data.getJSONArray("cards");
         if (cards.length() == 0) { end(); return; }
@@ -188,6 +186,8 @@ public class AutoplayService extends Service {
 
     private void speak(boolean useKorean) {
         handler.removeCallbacks(timeout);
+        korean = useKorean;
+        if (audioOutput.isChecking()) return;
         if (!engineReady) {
             if (engineFailed) failJapanese();
             else handler.postDelayed(timeout, 15_000L);
@@ -195,7 +195,6 @@ public class AutoplayService extends Service {
         }
         String text = card().optString(useKorean ? "meaning" : "spoken");
         if (text.isEmpty() && useKorean) { scheduleAdvance(); return; }
-        korean = useKorean;
         utterance = Integer.toString(++counter);
         Locale locale = useKorean ? Locale.KOREA : Locale.JAPAN;
         if (engine.setLanguage(locale) < TextToSpeech.LANG_AVAILABLE) {
@@ -230,11 +229,19 @@ public class AutoplayService extends Service {
         // would use the voice engine's UID, so play the synthesized file in this app.
         try (FileInputStream input = new FileInputStream(speechFile)) {
             player = new MediaPlayer();
-            player.setAudioAttributes(attributes);
+            player.setAudioAttributes(audioOutput.attributes());
             player.setDataSource(input.getFD());
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                player.addOnRoutingChangedListener(routing -> {
+                    if (routing == player) audioOutput.updatePlayingRoute(routing.getRoutedDevice());
+                }, handler);
+            }
             player.setOnPreparedListener(prepared -> {
                 if (prepared != player) return;
                 try {
+                    audioOutput.checkBeforePlayback();
+                    playerPrepared = true;
+                    setSpeechMuted(audioOutput.isChecking());
                     prepared.start();
                 } catch (IllegalStateException error) {
                     finishSpeech(id, false);
@@ -262,6 +269,7 @@ public class AutoplayService extends Service {
         utterance = null;
         handler.removeCallbacks(timeout);
         releaseSpeechAudio();
+        if (ok && audioOutput.isChecking()) return;
         if (!ok) {
             engine.stop();
             if (!korean) { failJapanese(); return; }
@@ -281,8 +289,33 @@ public class AutoplayService extends Service {
     private void scheduleAdvance() {
         phase = "waiting";
         handler.removeCallbacks(next);
-        handler.postDelayed(next, delayMs);
+        if (!audioOutput.isChecking()) handler.postDelayed(next, delayMs);
         publish();
+    }
+
+    private void onAudioRouteChange(AudioOutput.Change change) {
+        if (!playing()) return;
+        switch (change) {
+            case CHECKING:
+                handler.removeCallbacks(next);
+                setSpeechMuted(true);
+                break;
+            case SPEAKER:
+                pause();
+                break;
+            case EXTERNAL:
+                setSpeechMuted(false);
+                if ("waiting".equals(phase)) scheduleAdvance();
+                else if (utterance == null) speak(korean);
+                break;
+        }
+    }
+
+    private void setSpeechMuted(boolean muted) {
+        if (playerPrepared) {
+            float volume = muted ? 0f : 1f;
+            player.setVolume(volume, volume);
+        }
     }
 
     private void advance() {
@@ -308,6 +341,7 @@ public class AutoplayService extends Service {
 
     private void resume() {
         if (playing() || card() == null) return;
+        audioOutput.cancelCheck();
         if ("complete".equals(phase)) index = 0;
         phase = "speaking";
         startForeground(NOTIFICATION, notification());
@@ -336,6 +370,8 @@ public class AutoplayService extends Service {
 
     private void releaseSpeechAudio() {
         if (player != null) {
+            audioOutput.updatePlayingRoute(null);
+            playerPrepared = false;
             player.release();
             player = null;
         }
